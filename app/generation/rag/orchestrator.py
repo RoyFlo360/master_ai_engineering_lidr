@@ -12,14 +12,15 @@ a framework:
 4. **assemble** — chunks to ``<source>`` blocks; the same chunk list yields the
    ids the estimate is allowed to cite.
 5. **generate** — one LLM turn (``estimator``).
-6. **validate** — ``check_citations``; on failure exactly one corrective retry
-   naming the invalid ids, then ``CitationValidationError``.
-7. **store + return** — the completed response goes back under the idempotency
-   key so step 1 can short-circuit next time.
+6. **verify** — ``verify_citations`` returns a per-line ``CitationReport``, which
+   is logged once as the ``citation_report`` event. On a dangling id exactly one
+   corrective retry names the offending ids, then ``CitationValidationError``.
+7. **store + return** — the completed response (report included) goes back under
+   the idempotency key so step 1 can short-circuit next time.
 
 Empty retrieval short-circuits before steps 5-6: there is nothing to ground the
-estimate in, so the chain returns ``grounded=False`` with zero retries instead of
-asking the model to answer from memory.
+estimate in, so the chain returns ``grounded=False`` with zero retries and an
+all-zero report instead of asking the model to answer from memory.
 
 Peer modules (``query_reformulator``, ``context_assembler``) are imported inside
 the functions on purpose: their signatures are the contract, not their import
@@ -44,7 +45,7 @@ from app.generation.rag.schemas import (
     EstimationQuery,
     GroundedEstimate,
 )
-from app.generation.rag.validation import check_citations
+from app.generation.rag.validation import CitationReport, verify_citations
 
 log = structlog.get_logger(__name__)
 
@@ -54,14 +55,39 @@ def _elapsed_ms(started: float) -> int:
     return int(max(0.0, (time.perf_counter() - started) * 1000))
 
 
-async def _ground(
-    query: EstimationQuery, request: EstimateFromTranscriptRequest
-) -> tuple[GroundedEstimate, list[RetrievedChunk], int]:
-    """Retrieve, assemble, generate and validate (steps 3-6).
+def _log_citation_report(report: CitationReport, request_id: str | None) -> None:
+    """Emit the single ``citation_report`` event for one run.
 
-    Returns ``(estimate, chunks, validation_retries)`` where ``validation_retries``
-    is 0 or 1. Raises ``CitationValidationError`` when the corrective retry did
-    not fix the citations.
+    One event, after the final verification: the counts a reader sees in the log
+    are the counts the caller received, and a retried run reports the verdict on
+    the estimate that was actually returned rather than the discarded first try.
+    ``request_id`` correlates the line with the HTTP request and the other stage
+    events.
+    """
+    log.info(
+        "citation_report",
+        request_id=request_id,
+        total_lines=report.total_lines,
+        grounded_lines=report.grounded_lines,
+        dangling_lines=report.dangling_lines,
+        insufficient_lines=report.insufficient_lines,
+        verified_citations=report.verified_citations,
+        dangling_citations=report.dangling_citations,
+    )
+
+
+async def _ground(
+    query: EstimationQuery,
+    request: EstimateFromTranscriptRequest,
+    *,
+    request_id: str | None = None,
+) -> tuple[GroundedEstimate, list[RetrievedChunk], int, CitationReport]:
+    """Retrieve, assemble, generate and verify (steps 3-6).
+
+    Returns ``(estimate, chunks, validation_retries, report)`` where
+    ``validation_retries`` is 0 or 1 and ``report`` describes the estimate that is
+    actually returned. Raises ``CitationValidationError`` when the corrective
+    retry did not resolve the dangling citations.
     """
     settings = get_settings()
 
@@ -96,9 +122,13 @@ async def _ground(
     if not chunks:
         # Nothing retrieved: skip generation and validation entirely. ``assemble``
         # is skipped too — it rejects an empty list, and there is no context to
-        # build.
+        # build. The report is still returned (all zeros) so the response shape
+        # does not depend on whether the corpus had a hit.
         log.info("estimate_short_circuited", reason="no_chunks_retrieved")
-        return unavailable_estimate(), chunks, 0
+        estimate = unavailable_estimate()
+        report = verify_citations(estimate, set())
+        _log_citation_report(report, request_id)
+        return estimate, chunks, 0, report
 
     from app.generation.rag.context_assembler import assemble, sources_of
 
@@ -111,45 +141,49 @@ async def _ground(
     with log_stage("generate", sources=len(allowed_ids)):
         estimate = await generate_estimate(query, context, source_ids=allowed_ids)
 
-    with log_stage("validate_citations", citations=len(estimate.citations)):
-        check = check_citations(estimate, allowed_ids)
+    with log_stage("validate_citations") as stage:
+        report = verify_citations(estimate, allowed_ids)
+        stage["total_lines"] = report.total_lines
+        stage["dangling_lines"] = report.dangling_lines
 
-    if check.ok:
-        return estimate, chunks, 0
-
-    log.warning(
-        "estimate_citations_invalid",
-        unknown_ids=check.unknown_ids,
-        message=check.message,
-    )
-
-    # Exactly one corrective retry: the invalid ids are named in the prompt, so
-    # this is a directed fix rather than "try again". When the citation was
-    # malformed (a non-integer ``chunk_id``) there is no id to name, so the
-    # check's message travels as text — otherwise the retry would be blind.
-    with log_stage(
-        "generate_retry",
-        invalid_ids=len(check.unknown_ids),
-        malformed=not check.unknown_ids,
-    ):
-        retried = await generate_estimate(
-            query,
-            context,
-            source_ids=allowed_ids,
-            invalid_citation_ids=check.unknown_ids,
-            invalid_citation_note=check.message if not check.unknown_ids else None,
+    if report.has_dangling:
+        # Exactly one corrective retry: the offending ids are named in the
+        # prompt, so this is a directed fix rather than "try again".
+        log.warning(
+            "estimate_citations_dangling",
+            dangling_ids=report.dangling_citations,
+            dangling_lines=report.dangling_lines,
         )
 
-    with log_stage("validate_citations_retry", citations=len(retried.citations)):
-        recheck = check_citations(retried, allowed_ids)
+        with log_stage("generate_retry", dangling_ids=len(report.dangling_citations)):
+            retried = await generate_estimate(
+                query,
+                context,
+                source_ids=allowed_ids,
+                invalid_citation_ids=report.dangling_citations,
+            )
 
-    if not recheck.ok:
+        with log_stage("validate_citations_retry") as stage:
+            retried_report = verify_citations(retried, allowed_ids)
+            stage["total_lines"] = retried_report.total_lines
+            stage["dangling_lines"] = retried_report.dangling_lines
+
+        estimate = retried
+        report = retried_report
+        retries = 1
+    else:
+        retries = 0
+
+    _log_citation_report(report, request_id)
+
+    if report.has_dangling:
+        # Logged above, so the failing counts are observable before the 502.
         raise CitationValidationError(
             "Estimate still cites chunk ids outside the retrieved context after "
-            f"one corrective retry: {recheck.unknown_ids or recheck.message}"
+            f"one corrective retry: {report.dangling_citations}"
         )
 
-    return retried, chunks, 1
+    return estimate, chunks, retries, report
 
 
 async def estimate_from_transcript(
@@ -202,7 +236,9 @@ async def estimate_from_transcript(
         query = await reformulate(request.transcript)
         stage["query_source"] = query.source
 
-    estimate, chunks, retries = await _ground(query, request)
+    estimate, chunks, retries, report = await _ground(
+        query, request, request_id=request_id
+    )
 
     response = EstimateFromTranscriptResponse(
         estimate=estimate,
@@ -212,6 +248,7 @@ async def estimate_from_transcript(
         cached=False,
         validation_retries=retries,
         pipeline_ms=_elapsed_ms(started),
+        citation_report=report,
     )
 
     if cache_key is not None:
@@ -225,6 +262,7 @@ async def estimate_from_transcript(
         retrieved=len(chunks),
         grounded=estimate.grounded,
         validation_retries=retries,
+        dangling_citations=report.dangling_citations,
         pipeline_ms=response.pipeline_ms,
     )
     return response

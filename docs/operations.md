@@ -16,7 +16,7 @@
 uv sync                                        # .venv from uv.lock
 uv lock --check                                # is the lockfile in step with pyproject.toml?
 uv run uvicorn app.main:app --reload           # API on :8000, /docs and /redoc
-uv run streamlit run streamlit_app_loader.py   # two-tab client (typed + sessions)
+uv run streamlit run streamlit_app_loader.py   # three-tab client (typed + sessions + grounded RAG)
 uv run streamlit run streamlit_app.py          # streaming client
 uv run streamlit run streamlit_app_estimation_api.py   # JSON client
 ```
@@ -33,7 +33,7 @@ uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost
 ```
 
 The suite is hermetic: it reads no `.env`, reaches no provider, and needs no Redis or
-database. Measured today: **898 passed, 24 skipped** — the skips are the opt-in
+database. Measured today: **989 passed, 24 skipped** — the skips are the opt-in
 Postgres modules (the `postgres` marker).
 
 To replay the persistence tests against a real database:
@@ -95,10 +95,22 @@ uv run python -m evals.stress.run --http http://localhost:8000
 uv run python evals/stress/analyze.py                   # regenerate REPORT.md tables
 uv run python scripts/eval_retrieval_s10.py             # four retrieval configurations
 uv run python scripts/eval_retrieval_s10.py --dry-run   # no network, no database
+
+# Session 11 — line citations and generation quality
+uv run python scripts/demo_verify_citations_s11.py               # offline acceptance demo
+uv run python scripts/demo_verify_citations_s11.py --live        # a real chain run
+uv run python scripts/eval_generation_s11.py --collect-only var/s11_samples.json
+uv run --env-file .env --extra ragas python scripts/score_ragas_s11.py var/s11_samples.json
 ```
 
 The retrieval eval needs a live Postgres with the corpus ingested and
 `OPENAI_API_KEY`; `--dry-run` prints the configurations and the golden set only.
+
+The Session-11 RAGAS pair is deliberately two commands: the collector runs the real
+chain and needs the stack plus a chat key, while the scorer needs only the samples
+and an `OPENAI_API_KEY` for the judge and embeddings. `--extra ragas` is required
+because the scoring stack is an optional extra, not a `dev` dependency:
+`ragas` pulls `scikit-network`, which cannot build in the slim image (no `g++`).
 
 `evals/run.py` reads 16 cases from `evals/golden_dataset.json`, prints a per-case table
 and exits non-zero on a failing case. `evals/stress/run.py` walks the `growing`,
@@ -128,11 +140,11 @@ Read by `app/config.py` (`Settings`), from the environment or the root `.env`.
 | `LLM_MODEL` | `deepseek-flash` | Model name sent by the legacy flow |
 | `DEEPSEEK_API_KEY` | *(none)* | DeepSeek credential; may be supplied in the `OPENAI_API_KEY` slot instead |
 | `OPENAI_API_KEY` | *(none)* | OpenAI credential; also enables moderation, the semantic cache vectorizer and `gpt-*` auxiliary calls |
-| `ANTHROPIC_API_KEY` | *(none)* | Anthropic credential; used by the LiteLLM fallback deployment and `claude*` overrides |
+| `ANTHROPIC_API_KEY` | *(none)* | Anthropic credential; used by `claude*` model overrides (no longer by the default fallback) |
 | `APP_ENV` | `development` | `development`, `staging` or `production`; production switches structlog to JSON |
 | `LOG_LEVEL` | `DEBUG` | Declared; the logging configuration in `app/main.py` does not read it |
 | `PRIMARY_MODEL` | `deepseek/deepseek-flash` | LiteLLM primary deployment |
-| `FALLBACK_MODEL` | `claude-haiku-4-5-20251001` | LiteLLM fallback deployment |
+| `FALLBACK_MODEL` | `gpt-4o-mini` | LiteLLM fallback deployment; needs `OPENAI_API_KEY` |
 | `LLM_TIMEOUT` | `30` | Per-call timeout, seconds |
 | `LLM_RETRIES` | `2` | LiteLLM retries |
 | `MAX_OUTPUT_TOKENS` | `8000` | Output cap for the streaming flow (and `wrapper.max_tokens`) |
@@ -450,7 +462,7 @@ uv run pytest tests/test_embedding_schemas.py tests/test_embedding_chunker.py `
   tests/test_embedding_performance.py tests/test_embedding_security.py `
   tests/test_compare_cli.py -q            # 90 passed
 
-uv run pytest -q                          # 898 passed, 24 skipped
+uv run pytest -q                          # 989 passed, 24 skipped
 
 $env:TEST_DATABASE_URL="postgresql+psycopg://estimator:estimator@localhost:5433/estimator"
 uv run pytest -q -m postgres              # 24 passed

@@ -47,6 +47,7 @@ lockfile; `uv lock --check` reports whether it still matches the project file.
 | `spacy` | `>=3.7` | Spanish NER model behind Presidio | Only the regex fallback remains until the model is installed |
 | `es-core-news-md` | pinned wheel URL, `3.8.0` | Spanish NER model (`PRESIDIO_SPACY_MODEL`) | Presidio misses Hispanic names; PII degrades to emails/ids only — no `PERSON` |
 | `sentence-transformers` | `>=3.0` (`uv.lock` resolves 6.2.0) | Cross-encoder reranker for `rerank=true` on `/v1/retrieval/search`; brings `torch` (2.15.0) and `transformers` transitively | Only `rerank=true` fails (502). The un-reranked configurations and every other endpoint work |
+| `ragas` + `datasets` | `>=0.4` / `>=2.19`, **optional extra** (`uv run --extra ragas`) | The four generation-quality metrics and the judge plumbing in `scripts/score_ragas_s11.py` | Nothing in the API — scoring is host-only. It is an extra and not a `dev` dependency on purpose: `ragas` pulls `scikit-network`, which has no linux/py3.14 wheel and needs `g++`, so a `dev` membership breaks `uv sync` inside the container and with it `docker compose exec api pytest -q` |
 
 `sentence-transformers` and its `torch` transitive are the largest addition to the
 dependency set, and neither is imported at module scope:

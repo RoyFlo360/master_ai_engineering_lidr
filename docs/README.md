@@ -30,7 +30,7 @@ Update the document in the same change (`rules/documentation.md`).
 | What the Session-9 transcript trace found, and the gap it motivated | [arquitectura-actual.md](../arquitectura-actual.md) |
 | To know why something is the way it is, and where that was decided | [decisions.md](decisions.md) |
 | To know the conventions a change must follow | [rules/README.md](../rules/README.md) |
-| The agent-facing orientation and its 84 gotchas | [AGENTS.md](../AGENTS.md) |
+| The agent-facing orientation and its 88 gotchas | [AGENTS.md](../AGENTS.md) |
 
 ## Conventions in these files
 

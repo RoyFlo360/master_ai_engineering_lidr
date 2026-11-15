@@ -25,7 +25,7 @@ api  :8000         uvicorn app.main:app --reload --reload-dir app
    |        |
    |        +--> LiteLLM Router / OpenAI SDK
    |             primary:   deepseek/deepseek-flash
-   |             fallback:  claude-haiku-4-5-20251001
+   |             fallback:  gpt-4o-mini
    |             aux calls: gpt-4o-mini (critic, summarizer, metadata, anchors)
    |
    v
@@ -264,14 +264,16 @@ Five subsystems were added after Session 6 and are part of the running service:
   embedding, ingest, the `chunks` table) and the **query half**
   (`app/generation/rag/retrieval/`) have different lifecycles. The import edge is
   one-way — retrieval imports from `app/embedding_pipeline`, never the reverse.
-- **Grounded estimation chain** (Session 10, T0B) — `app/generation/rag/`
-  (the modules beside `retrieval/`), exposed as `POST /v1/estimate/from-transcript`
-  and four `POST /v1/estimate/stages/*` routes. It is the only consumer of
-  query-time retrieval: transcript → `EstimationQuery` → chunks → `<source>`
-  context → `GroundedEstimate` → citation check. Prompts live in
+- **Grounded estimation chain** (Session 10 T0B, per-line citations in Session 11)
+  — `app/generation/rag/` (the modules beside `retrieval/`), exposed as
+  `POST /v1/estimate/from-transcript` and four `POST /v1/estimate/stages/*`
+  routes. It is the only consumer of query-time retrieval: transcript →
+  `EstimationQuery` → chunks → `<source>` context → `GroundedEstimate` (per-line
+  `grounded` + `sources`) → `verify_citations` → `CitationReport`. Prompts live in
   `app/prompts/rag_reformulation/v1/` and `app/prompts/rag_grounded_estimation/v1/`.
-  See [data-flows.md](data-flows.md) §11 and spec
-  [017](../specs/017-session-10-grounded-estimation.md).
+  See [data-flows.md](data-flows.md) §11, spec
+  [017](../specs/017-session-10-grounded-estimation.md) and spec
+  [018](../specs/018-session-11-verifiable-citations.md).
 - **Data ingestion** (spec [011](../specs/011-session-7-data-ingestion.md)) —
   `app/ingestion/` + `app/persistence/`, exposed as
   `POST /api/v1/ingestion/runs` and `GET /api/v1/ingestion/jobs/{job_id}`.
@@ -322,14 +324,17 @@ citations (one corrective retry) → store → return.
   passes `Settings.RETRIEVAL_DISTANCE_THRESHOLD` (0.65), so an unrelated brief
   returns no chunks instead of the five nearest. `/v1/retrieval/search` still
   applies no floor of its own.
-- `context_assembler.assemble` renders the survivors as `<source>` blocks under a
-  3,000-token budget, whole-chunk, rank order preserved; `sources_of` returns the
-  ids that were actually emitted, and citations are checked against that set.
+- `context_assembler.assemble` renders the survivors as `<source>` blocks (each
+  carrying `id` and `document_id`) under a 3,000-token budget, whole-chunk, rank
+  order preserved; `sources_of` and `included_chunks` return what was actually
+  emitted, and citations are checked against that set.
 - `estimator.generate_estimate` makes one grounded LLM turn. An empty retrieval
   never reaches it: the chain answers `grounded=false` with no modules, no hours
   and no citations.
-- `validation.check_citations` refuses a citation to a chunk that was not in the
-  context, with one corrective retry before `CitationValidationError`.
+- `validation.verify_citations` refuses a citation to a chunk that was not in the
+  context, with one corrective retry before `CitationValidationError`. Its
+  `CitationReport` separates grounded, dangling and insufficient lines, so a line
+  with no evidence is visibly marked as such rather than silently sized.
 
 The primitive/composition split survives untouched. `/v1/retrieval/search` still
 returns the evidence and stops, its four configurations and their measured

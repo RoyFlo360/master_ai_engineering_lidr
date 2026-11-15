@@ -4,11 +4,14 @@ AI Engineering Master con Lidr
 A FastAPI service that turns a meeting transcription — or a typed project brief —
 into a software project estimation, with three Streamlit clients:
 
-- `streamlit_app_loader.py` — the client `docker compose` runs. Two tabs: the typed
+- `streamlit_app_loader.py` — the client `docker compose` runs. Three tabs: the typed
   `POST /api/v1/new-estimate` form (project type, detail level and output format drive
-  a versioned prompt, with tokens/cost/running totals in the sidebar), and a
+  a versioned prompt, with tokens/cost/running totals in the sidebar), a
   **Conversational session** tab over the `/sessions` endpoints (multi-turn, PDF/DOCX
-  attachments, live `ProjectMetadata` panel, "New conversation").
+  attachments, live `ProjectMetadata` panel, "New conversation"), and a **Grounded
+  RAG (line citations)** tab over `POST /v1/estimate/from-transcript` — per-line
+  evidence, per-line sources and the citation report (its body lives in
+  `streamlit_rag_tab.py`).
 - `streamlit_app.py` — streams the answer token by token over SSE and tracks
   token usage and cost in the sidebar.
 - `streamlit_app_estimation_api.py` — waits for the full JSON response, then shows
@@ -26,7 +29,7 @@ its settings validation without one.
 ```shell
 uv sync                                # create/refresh .venv from uv.lock
 uv run uvicorn app.main:app --reload   # API on http://localhost:8000
-uv run streamlit run streamlit_app_loader.py          # two-tab client (typed + session), the one compose runs
+uv run streamlit run streamlit_app_loader.py          # three-tab client (typed + session + grounded RAG), the one compose runs
 uv run streamlit run streamlit_app.py                 # streaming client on :8501
 uv run streamlit run streamlit_app_estimation_api.py  # JSON client, also :8501
 uv lock --check                        # is uv.lock still in step with pyproject.toml?
@@ -43,7 +46,7 @@ reads that path, not a `config.toml` at the repository root.
 ## Running the whole stack with Docker
 
 `docker-compose.yml` builds one image and runs Redis, the API and the Streamlit client
-(`streamlit_app_loader.py`, the two-tab client):
+(`streamlit_app_loader.py`, the three-tab client):
 
 ```shell
 docker compose up --build      # build and start in the foreground (Ctrl-C stops it)
@@ -370,19 +373,39 @@ prompt (one corrective retry).
 ```shell
 POST /v1/estimate/from-transcript
 {"transcript": "…100–50,000 characters…", "top_k": 5, "idempotency_key": "req-42"}
-→ 200 {"estimate": {"summary": "…", "modules": [...], "total_hours": 120,
-                   "citations": [{"chunk_id": 7, "budget_id": "BUD-2024-001",
-                                  "claim": "…"}],
+→ 200 {"estimate": {"summary": "…", "
+                   "modules": [{"name": "Authentication", "estimated_hours": 120,
+                                "tasks": [{"name": "OAuth 2.0 backend",
+                                           "estimated_hours": 120,
+                                           "rationale": "…", "grounded": true,
+                                           "sources": [{"chunk_id": 7,
+                                                        "document_id": 1,
+                                                        "evidence": "OAuth 2.0 authentication backend — 120 hours."}]}]}],
+                   "total_hours": 120, "citations": [...],
                    "confidence_pct": 72, "grounded": true},
         "query": {"summary": "…", "search_query": "…", "confidence": 0.8,
                   "source": "llm"},
         "chunks": [...], "retrieved": 5, "cached": false,
-        "validation_retries": 0, "pipeline_ms": 4210}
+        "validation_retries": 0, "pipeline_ms": 4210,
+        "citation_report": {"total_lines": 4, "grounded_lines": 3,
+                            "dangling_lines": 0, "insufficient_lines": 1,
+                            "verified_citations": 5, "dangling_citations": [],
+                            "lines": [...]}}
 ```
 
+- **Every line carries its own evidence, or admits it has none.** A `grounded`
+  task names the `chunk_id`, the `document_id` and a verbatim `evidence` span. An
+  ungrounded one has `estimated_hours: null`, no sources, and a `rationale` naming
+  what is missing — the schema rejects the alternatives, so a line can neither
+  invent hours nor cite evidence it was not shown.
+- **`citation_report` is the audit.** It separates grounded, dangling (an id that
+  was never retrieved) and insufficient lines, and `dangling_citations` is the
+  sorted union across line and estimate level. A dangling citation triggers one
+  corrective retry; a second one is a 502.
 - **`grounded=false` is an answer, not an error.** No chunk came within
   `RETRIEVAL_DISTANCE_THRESHOLD=0.65` (an upper bound on cosine distance), so the
-  model was never called: no modules, no hours, `citations=[]`, `confidence_pct=0`.
+  model was never called: no modules, no hours, `citations=[]`, `confidence_pct=0`,
+  an all-zero report.
 - **The floor is the chain's, not retrieval's.** `/v1/retrieval/search` still
   returns the nearest chunks when nothing is relevant.
 - **Citations are checked against `sources_of(context)`**, so a chunk dropped for
@@ -391,6 +414,13 @@ POST /v1/estimate/from-transcript
   `cached=true` and the stored `pipeline_ms`; a restart forgets it.
 - Each step is also callable alone: `POST /v1/estimate/stages/reformulate`,
   `/retrieve`, `/assemble`, `/generate` — stateless, for debugging.
+- **The Streamlit client has a tab for it.** `streamlit_app_loader.py` → *Grounded
+  RAG (line citations)* renders the module/task table, the per-line sources and
+  the citation report, which is how the feature is accepted by hand.
+- **Verification** is `scripts/demo_verify_citations_s11.py` (`--offline` for the
+  reproducible acceptance demo, `--live` for a real run), and the generation-quality
+  baseline is measured with RAGAS — see
+  [`session11_report.md`](session11_report.md).
 
 [`arquitectura-actual.md`](arquitectura-actual.md) is the Session-9 diagnosis that
 motivated this: a raw transcript traced through the retrieval route, and the
@@ -399,6 +429,62 @@ Session-9 change — the query bound, 2,000 → 20,000 characters (`MAX_QUERY_CH
 — still lives on `/v1/retrieval/search`. See
 [spec 014](specs/014-session-9-prework-trace.md) and
 [spec 017](specs/017-session-10-grounded-estimation.md).
+
+### Test transcripts for the grounded-estimation tab
+
+The five briefs below are the golden generation set
+([`evals/golden_generation_s11.json`](evals/golden_generation_s11.json)) — the same
+inputs the RAGAS baseline in [`session11_report.md`](session11_report.md) was
+measured on, so a run here can be compared against a recorded result. Paste one
+into *Grounded RAG (line citations)* with `top_k` 5 and search mode / rerank on
+`auto`. The sixth is the short brief `scripts/demo_verify_citations_s11.py --live`
+uses; it is the best demonstration of the `insufficient` behaviour.
+
+All six clear the endpoint's 100-character minimum. The corpus is
+data/budgets_sample.json (17 budgets, 60 chunks); the relevant budgets named for
+each brief are the ones an expert would read, which is also how the retrieval
+golden set grades them.
+
+**Q1 — mobile banking** (relevant budgets: BUD-2024-001, BUD-2024-003)
+
+```text
+We are a mid-sized retail bank in Spain and we want to launch a mobile banking application next year. The customer app is the priority; an internal back office is out of scope for now. The app must let customers log in with email and password plus a one-time code, enrol a device for biometric login, and view their accounts and movements. Because we operate in the EU we have to comply with PSD2: third-party providers must be able to read account information and initiate payments under the Berlin Group specification, with strong customer authentication and a consent screen where the customer grants and revokes access per provider. Internally we need a transaction ledger that records every movement in double entry, keeps a running balance per account, and can regenerate a monthly statement. Our core banking platform is a thirty-year-old COBOL batch system that only speaks SOAP, so something has to translate between the new API and the old one. We also need push notifications for balance changes and security events, and an audit trail the regulator can inspect. Delivery should be around eight months with a team of four backend engineers, one mobile engineer per platform and one QA. Please give us a fixed-price estimate broken down by module, and tell us how confident you are.
+```
+
+**Q2 — headless commerce** (relevant budgets: BUD-2024-005, 006, 007, 017)
+
+```text
+We are a consumer brand selling our own products online and we want to rebuild our shop as a headless storefront. Today the site is a monolithic template that cannot be reused across channels, so the next version must expose the catalog and checkout through APIs and let a separate frontend consume them. Scope for the first release: a product catalogue with categories, variants, prices in three currencies, faceted search and stock availability; a shopping cart that survives a page reload and supports vouchers; a checkout that hands payment to our existing provider and returns an order confirmation; a recommendation strip on the product page and in the cart that suggests related items based on what other customers bought; and a storefront front end that is fast, server rendered for search engines and works on mobile. We are not building a marketplace: there is one seller, us, and no vendor onboarding, payouts or split orders. Delivery is with a team of three full-stack engineers and a designer, over four months, using Node.js and React, with Postgres and Redis. We would like the estimate split by module with the assumptions listed, plus the confidence level you attach to it.
+```
+
+**Q3 — telemedicine** (relevant budgets: BUD-2024-009, BUD-2024-010)
+
+```text
+We are a private clinic group with four sites and we want a telemedicine platform. Patients should be able to book, reschedule and cancel appointments with a specific clinician, see available slots, and receive an email and SMS reminder before the visit. When the appointment is a video consultation, the patient joins from the browser without installing anything: there must be a waiting room, the clinician starts the call, notes are written during or after the session, and the patient has to give explicit consent before the call is recorded. The platform must integrate with our hospital EHR: we use HL7 FHIR R4, and patient demographics, encounters and clinical documents must be exchanged in both directions with terminology mapping to our own code system. Clinical records need an immutable audit trail of who accessed which record and when, plus GDPR consent capture per patient. We do not need remote monitoring of wearables in this phase. The stack we would like is Python with Django, PostgreSQL and WebRTC for video. Timeline is five months with three backend engineers, one frontend engineer and a part-time clinical analyst. Please estimate by module and state your assumptions.
+```
+
+**Q4 — industrial IoT** (relevant budgets: BUD-2024-013, BUD-2024-015)
+
+```text
+We run a factory with about two hundred machines and we want a predictive maintenance platform. Each machine already has PLCs and sensors producing vibration, temperature, pressure and cycle counts; today the data is only used by the plant SCADA for live display and nothing is stored long term. We need a platform that ingests machine telemetry continuously, keeps it in a time-series store with edge buffering for network outages, and handles out-of-order and duplicated messages. On top of that, we need models that detect anomalies and estimate the remaining useful life of critical components, so maintenance can be scheduled before a breakdown instead of after it. Operators should see alerts overlaid on the dashboards they already use rather than a new screen they have to learn, so a read-only integration with the existing SCADA is required, and the maintenance team needs a worklist of machines at risk with the reason the model flagged them. The plant network is segmented and has no outbound internet, so everything must run on-premises. Roughly two hundred machines, about fifty signals per machine, and a one-second sampling rate on the critical ones. Delivery over six months with two backend engineers, one data engineer and one ML engineer; stack preference is Python with FastAPI, MQTT and TimescaleDB. Please give us a per-module estimate and the confidence you attach to it.
+```
+
+**Q5 — real-time payments gateway** (relevant budgets: BUD-2024-003, BUD-2024-001)
+
+```text
+We are a payments company and we want to build our own real-time payments gateway instead of renting one. The gateway receives payment authorisation requests from our merchant clients over a REST API, validates them, applies fraud rules and forwards them to the acquirer, then captures and settles. Volume expectation is around two hundred requests per second at peak with sub-second latency, and every request carries an idempotency key because our merchants retry aggressively. Fraud screening has to run inline on the authorisation path, before the acquirer call, using velocity rules over the last few minutes per card and per merchant plus a gradient-boosted model our data team will train; the decision must come back in under fifty milliseconds and every decision must be explainable to the merchant. We also need reconciliation: settlement files arrive from the acquirer every night and must be matched against our own records in three-way reconciliation, with an exception queue for mismatches. Underneath everything sits a double-entry ledger with idempotent writes and an audit trail, because finance refuses to operate without one. A merchant-facing dashboard for searching transactions, issuing refunds and tracking payouts is included in this phase. Stack is Java with Spring Boot, Kafka, PostgreSQL and Redis; delivery is seven months with four backend engineers and one frontend engineer. Please estimate module by module and be explicit about confidence.
+```
+
+**Short brief — the `insufficient` demonstration.** Expect six lines: four grounded
+(120 h, 160 h, 140 h, 60 h from BUD-2024-001) and two `insufficient` with
+`hours=null` — the Python backend and the React Native client, because every
+retrieved chunk is a Ruby on Rails budget. That refusal is the feature: before
+Session 11 a figure would have appeared there, attached to a budget that does not
+cover the work.
+
+```text
+Discovery call with a neobank. They need a mobile banking application with an OAuth 2.0 authentication backend, PSD2 open banking connectors to third-party banks, strong customer authentication on logins and payments, and a transaction ledger that records every movement. Push and email notifications for transactions are also in scope. The stack is a Python backend with a React Native app. PSD2 compliance is non-negotiable: this is the regulated EU financial sector.
+```
 
 ### Sanity check: `scripts/compare.py`
 
@@ -620,8 +706,10 @@ when the heuristic extractor finds nothing structured for a turn.
 
 Settings are read from `.env` via `app/config.py`:
 
-- `PRIMARY_MODEL` / `FALLBACK_MODEL` — LiteLLM model strings; the fallback takes
-  over when the primary fails. The default is DeepSeek.
+- `PRIMARY_MODEL` / `FALLBACK_MODEL` — LiteLLM model strings. The primary is
+  `deepseek/deepseek-flash`; the fallback is `gpt-4o-mini`
+  (`DEFAULT_FALLBACK_MODEL`, which the Streamlit sidebars also display) and takes
+  over when the primary fails, so it needs `OPENAI_API_KEY`.
 - `MAX_OUTPUT_TOKENS` — the single default for the output cap. A request may
   override it with `max_tokens`; omitting it uses this value.
 - `ENABLE_THINKING` — **off by default**. DeepSeek thinks by default and bills its
@@ -722,7 +810,7 @@ uv run pytest tests/test_llm_service.py -v
 uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost_after_the_tokens" -v
 ```
 
-Measured today: **898 passed, 24 skipped** — the skips are the opt-in Postgres
+Measured today: **989 passed, 24 skipped** — the skips are the opt-in Postgres
 tests (set `TEST_DATABASE_URL` to run them; they need a live database).
 
 The suite is hermetic: settings are built in-process (`_env_file=None`), both provider

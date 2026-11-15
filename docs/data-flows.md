@@ -445,17 +445,24 @@ request
                        distance_threshold=RETRIEVAL_DISTANCE_THRESHOLD)
        zero chunks -> SHORT CIRCUIT (see below) -> 200, grounded=false
   -> assemble      context_assembler.assemble(chunks) + sources_of(chunks)
-       <source id=… budget=… sector=… year=…> blocks, whole chunks, rank order,
-       MAX_CONTEXT_TOKENS=3000 (~len // 4 tokens), first chunk always kept
+       <source id=… document_id=… budget=… sector=… year=…> blocks, whole chunks,
+       rank order, MAX_CONTEXT_TOKENS=3000 (~len // 4 tokens), first chunk always
+       kept; included_chunks() exposes the same inclusion decision as data
   -> generate      estimator.generate_estimate(query, context, source_ids)
+       every line carries grounded + sources{chunk_id, document_id, verbatim
+       evidence}; an ungrounded line has null hours and a rationale
        failure or a non-estimate -> GenerationError -> 502
-  -> validate      validation.check_citations(estimate, allowed_ids)
+  -> validate      validation.verify_citations(estimate, allowed_ids)
+       -> CitationReport{grounded, dangling, insufficient, verified_citations,
+                         dangling_citations}
        any citation outside sources_of(context) -> ONE corrective retry: the
-       offending ids are named in <validation_feedback>, or its message when the
-       cited chunk_id was not an integer; still invalid -> 502
+       dangling ids are named in <validation_feedback> and the per-line rule is
+       repeated; still dangling -> 502 CitationValidationError
+       the report is logged as one structlog event and returned in the response
   -> store         only on success, only with a key (256 entries, FIFO eviction)
   -> 200 EstimateFromTranscriptResponse{estimate, query, chunks, retrieved,
-                                        cached, validation_retries, pipeline_ms}
+                                        cached, validation_retries, pipeline_ms,
+                                        citation_report}
 ```
 
 **Two short circuits.**

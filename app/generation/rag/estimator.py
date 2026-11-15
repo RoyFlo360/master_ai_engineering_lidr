@@ -19,6 +19,7 @@ Two behaviours are load-bearing:
 from __future__ import annotations
 
 import asyncio
+import inspect
 from typing import Any
 
 import structlog
@@ -31,6 +32,39 @@ log = structlog.get_logger(__name__)
 
 #: Version directory under ``app/prompts/rag_grounded_estimation/``.
 PROMPT_VERSION = "v1"
+
+#: Instructor re-prompts the model when the payload violates the schema. The
+#: wrapper defaults to six attempts, which is five billed calls for an answer the
+#: chain is going to discard anyway: the prompt already carries the full rule set
+#: and the orchestrator retries once, with the offending ids named. Two attempts
+#: (one initial call plus one re-prompt) is the whole budget a schema violation
+#: deserves. Forwarded only when the wrapper accepts the keyword.
+STRUCTURED_MAX_RETRIES = 2
+
+
+def _accepts_keyword(func: Any, name: str) -> bool:
+    """True when ``func`` can be called with keyword ``name``.
+
+    The wrapper is a collaborator, not an owned class: a minimal fake (or an
+    alternative client) that does not know about ``max_retries`` must still work,
+    so the keyword is only forwarded when the signature can take it. A signature
+    that cannot be inspected is treated as "no" — guessing would turn a cost guard
+    into a ``TypeError`` at the only call that matters.
+    """
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):  # pragma: no cover - C callables, builtins
+        return False
+    if name in parameters:
+        return parameters[name].kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
+    return any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
+
 
 #: The summary returned when the corpus produced nothing usable. One constant so
 #: the orchestrator and a direct ``generate_estimate`` call cannot disagree.
@@ -177,6 +211,9 @@ async def generate_estimate(
         }
         if model is not None:
             call_kwargs["model_override"] = model
+        if _accepts_keyword(wrapper.complete_structured, "max_retries"):
+            # Cost guard: an unbounded Instructor re-prompt loop bills per attempt.
+            call_kwargs["max_retries"] = STRUCTURED_MAX_RETRIES
         result, _meta = await asyncio.to_thread(wrapper.complete_structured, **call_kwargs)
     except Exception as exc:  # noqa: BLE001 - every provider failure is the same 502.
         log.error(

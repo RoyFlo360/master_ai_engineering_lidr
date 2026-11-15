@@ -81,6 +81,16 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
   — Implemented (chunking lab) · eight chunkers behind one interface, the comparison endpoint and CLI, and a real `COMPARISON_REPORT.md`. The runtime model-configuration half is deferred.
 - [014 — Session 9: architectural diagnostic and the search query bound](014-session-9-prework-trace.md)
   — Implemented · `arquitectura-actual.md`, the three probe transcripts and `examples/trace_s09.py`, plus one code change: `MAX_QUERY_CHARS` 2,000 → 20,000. No retrieval behaviour was added.
+- [015 — Session 9: HNSW index and query-time ef_search](015-session-9-hnsw-index.md)
+  — Implemented · `ix_chunks_embedding_hnsw` on `chunks.embedding` and `SET LOCAL hnsw.ef_search = 40` inside the search transaction
+- [016 — Session 10: hybrid search and cross-encoder reranking](016-session-10-hybrid-and-rerank.md)
+  — Implemented · vector + full-text branches fused with RRF, an optional cross-encoder, `POST /v1/retrieval/search`, and migration `0004_rag_fts`
+- [017 — Session 10: grounded estimation from a transcript](017-session-10-grounded-estimation.md)
+  — Implemented · the reformulate → retrieve → assemble → generate → validate chain behind `POST /v1/estimate/from-transcript`, with one corrective citation retry
+- [018 — Session 11: verifiable line-level citations](018-session-11-verifiable-citations.md)
+  — Implemented · per-line `SourceReference`, the `grounded` integrity rule enforced by the schema, `verify_citations` → `CitationReport`, `document_id` in the context block, and a live run showing 2 `insufficient` lines with no hours
+- [019 — Session 11: RAGAS generation-quality baseline](019-session-11-ragas-baseline.md)
+  — Implemented · the five-query golden generation set with corpus-derived ground truth, the collector and the RAGAS scorer behind the four metrics, with the measured table and the reason `context_precision` = 1.000 means nothing on 60 chunks
 
 ## How these were written
 

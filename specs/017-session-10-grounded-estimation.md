@@ -58,8 +58,14 @@ explicit rather than hidden behind a framework:
 
 ```text
 idempotency lookup -> reformulate -> retrieve -> assemble -> generate
-                   -> check_citations (one corrective retry) -> store -> response
+                   -> verify_citations (one corrective retry) -> store -> response
 ```
+
+> **Session 11 changed two names in this chain.** Spec
+> [018](018-session-11-verifiable-citations.md) replaced `check_citations` with
+> `verify_citations`, which returns a per-line `CitationReport`, and added
+> `citation_report` to the response. The steps, the retry count and the status
+> codes below are unchanged.
 
 An idempotent hit short-circuits before reformulation. Empty retrieval
 short-circuits before assembly and generation: there is nothing to ground an
@@ -198,7 +204,9 @@ Recorded 2026-11-08; every number is copied from a run.
   summary-without-query repair, empty transcript), `tests/test_context_assembler.py`
   (block format, whole-chunk truncation, first chunk kept, rank order, `sources_of`
   matching `assemble`), `tests/test_grounded_estimate.py` (empty context never calls
-  the model, `grounded` reflects context, `GenerationError`, `check_citations`).
+  the model, `grounded` reflects context, `GenerationError`, `verify_citations` —
+  the last replaced `check_citations` in spec
+  [018](018-session-11-verifiable-citations.md)).
 
 Not verified: **the two live provider runs were not re-executed by this documentation
 pass** (they need a live provider and an ingested corpus, and cost money; those

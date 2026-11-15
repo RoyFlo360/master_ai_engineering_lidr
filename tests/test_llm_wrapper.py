@@ -17,11 +17,23 @@ from app.services.llm_wrapper import (
 
 
 class StubWrapper:
-    """Just the attributes ``_build_call_kwargs`` reads."""
+    """Just the attributes ``_build_call_kwargs`` / ``_deployment_params`` read."""
 
-    def __init__(self, *, enable_thinking: bool) -> None:
+    _api_key_for = LLMWrapper._api_key_for
+
+    def __init__(self, *, enable_thinking: bool, timeout: int = 30) -> None:
         self.enable_thinking = enable_thinking
         self.primary_model = "deepseek/deepseek-flash"
+        self.timeout = timeout
+        self.openai_api_key = "openai-key"
+        self.deepseek_api_key = "deepseek-key"
+        self.anthropic_api_key = "anthropic-key"
+
+
+def deployment(model: str, *, enable_thinking: bool = False) -> dict:
+    return LLMWrapper._deployment_params(
+        StubWrapper(enable_thinking=enable_thinking), model
+    )
 
 
 def build_kwargs(enable_thinking: bool = False, **overrides) -> dict:
@@ -42,9 +54,32 @@ def test_streaming_asks_the_provider_to_report_usage():
     assert kwargs["stream_options"] == {"include_usage": True}
 
 
-def test_thinking_is_off_by_default_and_the_switch_turns_it_back_on():
-    assert build_kwargs()["extra_body"] == {"thinking": {"type": "disabled"}}
-    assert "extra_body" not in build_kwargs(enable_thinking=True)
+def test_thinking_is_off_on_the_deepseek_deployment_and_the_switch_turns_it_back_on():
+    """The off-switch rides the deployment, not the shared call.
+
+    It used to ride the call, and the Router reuses one kwargs dict for the
+    fallback deployment: OpenAI answered ``Unrecognized request argument supplied:
+    thinking``, so the fallback was configured and unusable at once.
+    """
+    assert deployment("deepseek/deepseek-flash")["extra_body"] == {
+        "thinking": {"type": "disabled"}
+    }
+    assert "extra_body" not in deployment("deepseek/deepseek-flash", enable_thinking=True)
+    assert "extra_body" not in build_kwargs()
+
+
+def test_the_openai_fallback_deployment_carries_its_own_key_and_no_thinking_switch():
+    params = deployment("gpt-4o-mini")
+
+    assert "extra_body" not in params
+    assert params["api_key"] == "openai-key"
+    assert params["model"] == "gpt-4o-mini"
+
+
+def test_the_primary_deployment_keeps_its_own_key():
+    params = deployment("deepseek/deepseek-flash")
+
+    assert params["api_key"] == "deepseek-key"
 
 
 def test_the_disable_switch_is_never_sent_to_a_provider_that_cannot_take_it():
@@ -80,6 +115,20 @@ def test_a_cache_hit_reports_zero_and_a_unknown_model_is_never_guessed_at():
         "cost_usd": 0.0,
     }
     assert _estimate_cost("some-unlisted-model", 1000, 1000) == 0.0
+
+
+def test_a_dated_snapshot_id_is_priced_as_its_alias():
+    """Providers echo ``gpt-4o-mini-2024-07-18``; the table only knows the alias.
+
+    Without this the fallback deployment's spend was billed by OpenAI and
+    reported as $0.00 — the cost tracker silently missing real money.
+    """
+    assert _estimate_cost("gpt-4o-mini-2024-07-18", 1_000_000, 0) == 0.15
+    assert _estimate_cost("openai/gpt-4o-mini-2024-07-18", 0, 1_000_000) == 0.6
+
+
+def test_a_dated_id_that_is_itself_a_table_key_still_resolves_exactly():
+    assert _estimate_cost("claude-haiku-4-5-20251001", 1_000_000, 0) == 1.0
 
 
 def test_usage_from_result_keeps_the_tokens_of_a_replay_but_not_its_cost():

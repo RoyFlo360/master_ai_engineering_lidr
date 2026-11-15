@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from httpx import stream, Timeout, HTTPError
 import streamlit as st
 
+from app.config import DEFAULT_FALLBACK_MODEL
+
 API_BASE_URL = getenv("ESTIMATOR_API_BASE_URL", "http://localhost:8000")
 STREAM_ENDPOINT = f"{API_BASE_URL.rstrip('/')}/api/v1/estimate/stream"
 
@@ -111,7 +113,7 @@ with st.sidebar:
     st.header("Service")
     st.code(STREAM_ENDPOINT, language="text")
     primary = getenv("PRIMARY_MODEL", "deepseek-flash")
-    fallback = getenv("FALLBACK_MODEL", "claude-haiku-4-5-20251001")
+    fallback = getenv("FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)
     st.markdown(f"**Primary model:** `{primary}`")
     st.markdown(f"**Fallback model:** `{fallback}`")
     st.markdown(f"**Cache TTL:** `{getenv('CACHE_TTL', '86400')}s`")

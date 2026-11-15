@@ -7,8 +7,10 @@
 </project_brief>
 {% if invalid_citation_ids or invalid_citation_note %}
 <validation_feedback>
-{% if invalid_citation_ids %}The previous estimate cited chunk ids that are not present in <sources>: {{ invalid_citation_ids | join(", ") }}.{% endif %}{% if invalid_citation_note %} {{ invalid_citation_note }}{% endif %} Every citation.chunk_id must be an integer matching one of the id attributes of the <source> blocks above. Rewrite the estimate citing only retrieved ids, and drop any claim whose evidence is not in <sources>.
+The previous answer broke the per-line citation rule.{% if invalid_citation_ids %} It cited chunk ids that are not in <sources>: {{ invalid_citation_ids | join(", ") }} — those ids were never retrieved, so every line citing one of them is dangling.{% endif %}{% if invalid_citation_note %} {{ invalid_citation_note }}{% endif %}
+
+Fix those lines directly: cite only chunk ids that literally appear as an id attribute of a <source> block above, copy the document_id from that same block, and quote the supporting span as verbatim evidence. If no block supports the line, mark that task `grounded: false`, set `estimated_hours` to null and name in `rationale` what the retrieved evidence does not cover. The per-line rule holds for the whole answer: grounded true requires sources carrying chunk_id, document_id and verbatim evidence; grounded false requires null hours and a rationale. Rewrite the estimate rather than patching single ids, and keep every other line exactly as it was.
 </validation_feedback>
 {% endif %}
 
-Estimate the project in <project_brief> using only the evidence in <sources>, and cite the id of every block you rely on.
+Estimate the project in <project_brief> using only the evidence in <sources>. Every task line declares its own grounded flag and, when it is grounded, the sources it rests on; every id you cite must appear in <sources>.

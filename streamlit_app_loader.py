@@ -15,6 +15,15 @@ Streamlit is an HTTP client of the FastAPI service. The app has two tabs:
   memory distilled from the conversation, shown in a panel so the difference
   between the two is visible. "New conversation" starts a fresh session.
 
+- **Grounded RAG (line citations)** — the Session-11 surface, rendered by
+  ``streamlit_rag_tab.render_rag_tab``. One transcript to
+  ``POST /v1/estimate/from-transcript``, then the module/task table with each
+  line's ``grounded`` flag, the per-line ``chunk_id``/``document_id``/``evidence``
+  sources, and the ``citation_report`` (grounded / dangling / insufficient). It
+  is the manual acceptance surface for Session 11: an unsupported line shows as
+  ``insufficient`` and a fabricated id shows as ``dangling`` instead of being
+  rendered as evidence. The endpoint is stateless, so each turn is independent.
+
 The endpoint base URL is read from ``ESTIMATOR_API_BASE_URL`` (loaded from the
 same ``.env`` as the API), so the same UI works against a local uvicorn or
 against docker-compose.
@@ -29,6 +38,7 @@ from dotenv import load_dotenv
 from httpx import HTTPError, HTTPStatusError, Timeout, get, post
 
 from app.attachments.upload import multipart_attachment_fields
+from app.config import DEFAULT_FALLBACK_MODEL
 from app.schemas.new_estimation_schema import DetailLevel, OutputFormat, ProjectType
 
 load_dotenv()
@@ -153,7 +163,9 @@ def render_metadata(metadata: dict | None) -> None:
 st.set_page_config(page_title="Software Estimator", page_icon="📊")
 st.title("Software Estimator")
 
-typed_tab, session_tab = st.tabs(["Typed estimation", "Conversational session"])
+typed_tab, session_tab, rag_tab = st.tabs(
+    ["Typed estimation", "Conversational session", "Grounded RAG (line citations)"]
+)
 
 
 # --- tab 1: the typed /new-estimate form ------------------------------------
@@ -330,13 +342,25 @@ with session_tab:
                     st.rerun()
 
 
+# --- tab 3: the grounded RAG chain with per-line citations ------------------
+
+with rag_tab:
+    # The tab module stays importable and testable outside a Streamlit run; all
+    # widget calls happen inside render_rag_tab, never at import time.
+    from streamlit_rag_tab import render_rag_tab
+
+    render_rag_tab(base_url=API_BASE_URL)
+
+
 # --- sidebar ----------------------------------------------------------------
 
 with st.sidebar:
     st.header("Service")
     st.code(ESTIMATE_ENDPOINT, language="text")
     primary = getenv("PRIMARY_MODEL", "deepseek-flash")
-    fallback = getenv("FALLBACK_MODEL", "claude-haiku-4-5-20251001")
+    # Shared with `Settings.FALLBACK_MODEL`: a literal here could (and did) claim a
+    # deployment the API was not actually using.
+    fallback = getenv("FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)
     st.markdown(f"**Primary model:** `{primary}`")
     st.markdown(f"**Fallback model:** `{fallback}`")
     st.markdown(f"**Cache TTL:** `{getenv('CACHE_TTL', '86400')}s`")

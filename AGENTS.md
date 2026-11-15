@@ -52,7 +52,7 @@ app/context/examples.py        reference examples for the LEGACY flows
 app/prompts/loader.py          Jinja2 loader; prompts live at <use_case>/<version>/<role>.j2
 app/embedding_pipeline/        the CORPUS half of RAG: schemas, chunker, chunking/ (Chunker ABC + 8 strategies), analysis/ (cosine, comparator), embedder, ingest_service, retriever, router, store/ (pgvector ORM + repository), SANITY_CHECK.md, COMPARISON_REPORT.md
 app/generation/rag/retrieval/  the QUERY half of RAG (Session 10): schemas (RetrievedChunk/RetrievalResult/RetrievalRequest), errors, fusion (RRF), pipeline (the four vector/hybrid x rerank configurations), reranker (cross-encoder), verify_reranker (pre-flight gate), router (/v1/retrieval/search), README.md (the boundary note)
-app/generation/rag/            the ESTIMATION chain (Session 10, T0B), mounted at /v1/estimate: schemas (EstimationQuery, Citation, GroundedEstimate, request/response), errors (each class carries its HTTP status), observability (per-stage timer), query_reformulator (transcript -> EstimationQuery, non-fatal fallback), context_assembler (pure: <source> blocks + sources_of), estimator (the one grounded generation turn), validation (citations vs sources_of), idempotency (in-process, 256 entries, FIFO), orchestrator (estimate_from_transcript = the chain order), estimate_router (/v1/estimate/from-transcript + four /stages/*)
+app/generation/rag/            the ESTIMATION chain (Session 10 T0B + Session 11), mounted at /v1/estimate: schemas (EstimationQuery, Citation, SourceReference, EstimatedTask with grounded/sources, GroundedEstimate, request/response), errors (each class carries its HTTP status), observability (per-stage timer), query_reformulator (transcript -> EstimationQuery, non-fatal fallback), context_assembler (pure: <source> blocks with document_id + included_chunks), estimator (the one grounded generation turn), validation (verify_citations -> CitationReport: grounded/dangling/insufficient), idempotency (in-process, 256 entries, FIFO), orchestrator (estimate_from_transcript = the chain order), estimate_router (/v1/estimate/from-transcript + four /stages/*)
 app/ingestion/                 Session 7 (extension) data ingestion: catalog, parsers, cleaning, pii, orchestrator, architecture
 app/persistence/               Session 7 (extension) SQLAlchemy models + repositories (jobs, pseudonym mappings)
 app/routers/ingestion.py       POST /api/v1/ingestion/runs + GET /api/v1/ingestion/jobs/{id}
@@ -60,6 +60,11 @@ app/schemas/ingestion.py       ingestion HTTP request/response shapes
 scripts/compare.py             cosine similarity CLI for the embedding sanity check
 scripts/compare_chunkers.py    chunking-strategy comparison CLI (writes COMPARISON_REPORT.md)
 scripts/query_examples.py      idempotent corpus ingest + five query angles (retrieval evidence)
+scripts/demo_verify_citations_s11.py  citation acceptance demo: --offline (planted dangling id, no network) / --live (real chain)
+scripts/eval_generation_s11.py  RAGAS collector: five golden queries through the real chain -> question/answer/contexts/ground_truth
+scripts/score_ragas_s11.py      RAGAS scorer (host only, `uv run --extra ragas`): four metrics + the markdown table
+evals/golden_generation_s11.json  five queries with transcripts and corpus-derived ground_truth (Session 11)
+streamlit_rag_tab.py           the grounded-RAG tab body: pure row builders + render_rag_tab, mounted by the loader
 examples/transcripts/          Session-9 probe transcripts (01_clear, 02_ambiguous, 03_hard) + TEMPLATE.md
 examples/trace_s09.py          Session-9 trace client: embed a transcript, POST /v1/retrieval/search, print the raw response
 arquitectura-actual.md         Session-9 diagnostic deliverable (4 sections + appendix)
@@ -79,11 +84,11 @@ app/prompts/rag_reformulation/v1/  system.j2, user.j2 (transcript -> English sea
 app/prompts/rag_grounded_estimation/v1/  system.j2, user.j2 (<sources> + <project_brief>; optional <validation_feedback> on the retry)
 streamlit_app.py               streaming client (SSE) for /estimate/stream
 streamlit_app_estimation_api.py  JSON client for /estimate
-streamlit_app_loader.py        two-tab client: typed /new-estimate + conversational /sessions — the one compose runs
+streamlit_app_loader.py        three-tab client: typed /new-estimate + conversational /sessions + grounded RAG /v1/estimate/from-transcript (body in streamlit_rag_tab.py) — the one compose runs
 evals/                         golden-set harness: dataset.py, metrics.py, run.py (CLI), golden_dataset.json (16 cases)
 evals/stress/                  Session-6 stress harness: scenarios.py, metrics.py, run.py, analyze.py, fixtures/build_pdfs.py, REPORT.md
-tests/                         hermetic pytest suite (898 passing today + 24 opt-in Postgres tests, no network, no .env); conftest.py + factories.py hold the fakes
-specs/                         spec-driven decisions, numbered 001–017; README.md explains the convention. 012–017 Implemented; 013's runtime model config still deferred
+tests/                         hermetic pytest suite (989 passing today + 24 opt-in Postgres tests, no network, no .env); conftest.py + factories.py hold the fakes
+specs/                         spec-driven decisions, numbered 001–019; README.md explains the convention. 012–019 Implemented; 013's runtime model config still deferred
 MISSING-session{6..10}.md      gap analyses vs. the reference `ai-engineering/estimator` project, one per session (in docs/instrucctions-missing/)
 Dockerfile                     python:3.14-slim; uv sync --frozen --no-install-project; one image serves both api and streamlit
 docker-compose.yml             redis-stack:7.4.0-v0 + api + streamlit; repo bind-mounted at /srv/app
@@ -120,16 +125,17 @@ bare `list` precisely so the generation schemas do not import the retrieval ones
 | Typed v1 | `POST /api/v1/new-estimate` | `render_estimation_prompt(request, version="v1")` → `app/prompts/estimation/v1/*.j2` | `LLMWrapper.complete()` (LiteLLM Router, fallback, cache) |
 | Conversational | `POST /sessions/{id}/estimate` | `render_conversational_prompt(...)` → `app/prompts/estimation/v3/*.j2`; metadata via `app/sessions/heuristics.py` (LLM `metadata_extraction/v1/` only as fallback) | `LLMWrapper.complete_structured_chat()` (Instructor, no cache) |
 | Conversational ACB | `POST /sessions/{id}/estimate-acb` | the same v3 prompt, re-rendered with `<critic_feedback>` on each Boss iteration | `LLMWrapper.complete_structured_chat()` for both actor and critic (`app/services/boss.py`) |
-| Grounded estimate | `POST /v1/estimate/from-transcript` | `rag_reformulation/v1/*.j2` (transcript → query), then `rag_grounded_estimation/v1/*.j2` (query + `<sources>` → estimate) | `LLMWrapper.complete_structured()` twice — reformulate, generate — and a third time only when the citation retry fires; no cache |
+| Grounded estimate | `POST /v1/estimate/from-transcript` | `rag_reformulation/v1/*.j2` (transcript → query), then `rag_grounded_estimation/v1/*.j2` (query + `<sources>` → estimate with per-line `sources`) | `LLMWrapper.complete_structured()` twice — reformulate, generate — and a third time only when the citation retry fires; no cache |
 
 The typed and conversational flows use prompt **versioning**; the version is a
 string at the call site (`PROMPT_VERSION = "v1"` in `app/routers/estimations.py`,
 `conversational_prompt_version = "v3"` in `EstimationService`), so switching
 templates is a string change, not a refactor (add `v3/` beside `v2/`).
 
-`docker-compose.yml` runs `streamlit_app_loader.py`, a two-tab client: **Typed
-estimation** (`/new-estimate`) and **Conversational session** (`/sessions`). The
-other two clients are run by hand.
+`docker-compose.yml` runs `streamlit_app_loader.py`, a three-tab client: **Typed
+estimation** (`/new-estimate`), **Conversational session** (`/sessions`) and
+**Grounded RAG (line citations)** (`/v1/estimate/from-transcript`, rendered by
+`streamlit_rag_tab.py`). The other clients are run by hand.
 
 **Retrieval is no longer a dead end.** The grounded-estimate flow consumes it:
 `orchestrator.estimate_from_transcript` calls `retrieval.pipeline.retrieve` and
@@ -153,7 +159,7 @@ reranking showed no precision gain (see gotchas 73–80 before changing anything
 - `POST /embeddings/ingest` — one document per request: `{source_path, document_type, content: <Budget>, pseudonymize?: bool}` → `{document_id, chunks_created, embedding_dimension, ingestion_time_ms, entities_pseudonymized}`. `pseudonymize` (default `false`, strict boolean) rewrites each chunk's text through the PII pseudonymizer before embedding; `503` if it is set and no pseudonymizer is wired. Persists the document and its chunks in one transaction. Duplicate `source_path` → **409** with a top-level `{"detail": "Document already ingested", "document_id": N}`. 422 on validation, 500 generic when there is no OpenAI key, `DATABASE_URL` is not Postgres, or `EMBEDDING_MODEL` is not the 1536-dim model. **Prefix**: `/embeddings`, not `/api/v1`
 - `POST /embeddings/compare` — `{budgets, queries, strategies, top_k}` → `{stats_per_strategy, queries_per_strategy}`. Runs the eight chunkers over the same corpus and returns token stats plus top-k cosine per query. **Persists nothing.** 400 unknown strategy, 500 when a strategy's provider key is missing, 422 on the body. The three paid strategies (`semantic`, `propositional`, `contextual_retrieval`) bill during *ingestion*
 - `POST /v1/retrieval/search` — `{query 1–20,000, top_k 1–50 (10), recall_k 1–200 (50), search_mode "vector"|"hybrid", rerank bool, rrf_k 1–200, distance_threshold 0–2}` → `{chunks[{chunk_id, document_id, budget_id, component_id, chunk_type, content, sector, project_year, distance, rank, source}], search_mode, rerank, candidates_evaluated, search_time_ms, low_confidence}`. The four configurations are vector/hybrid × rerank on/off; defaults come from `RETRIEVAL_SEARCH_MODE`/`RERANKER_ENABLED`. `distance` is **null** for lexical-only hits (`source: "lexical"`), never a sentinel. **502** `"Reranking service is unavailable. Please retry later."` when a requested rerank fails — fail-closed, never a silent fallback to recall order. 500 when the embedder/store is unwired, 422 on bounds. No auth. **Prefix**: unversioned retrieval surface; `/search` was retired here in Session 10
-- `POST /v1/estimate/from-transcript` — `{transcript 100–50,000, idempotency_key? (≤128), top_k 1–50 (default 5), rerank bool|null, search_mode "vector"|"hybrid"|null}` → `{estimate, query, chunks, retrieved, cached, validation_retries (0 or 1), pipeline_ms}`. Chain: idempotency lookup → reformulate → retrieve (with `RETRIEVAL_DISTANCE_THRESHOLD`) → assemble → generate → `check_citations` (one corrective retry) → store. **502** for `ReformulationError`, `GenerationError` and `CitationValidationError`, each with its own `public_message`; **422** for `ContextAssemblyError`; **500** generic with no exception text — including an unwired embedder or store, because `RetrievalUnavailable` is not a `ChainError`. Nothing above the distance floor → **200** with `grounded=false`, `citations=[]`, `confidence_pct=0` and no generation call. A keyed replay → **200** with `cached=true` and the stored `pipeline_ms`. No auth
+- `POST /v1/estimate/from-transcript` — `{transcript 100–50,000, idempotency_key? (≤128), top_k 1–50 (default 5), rerank bool|null, search_mode "vector"|"hybrid"|null}` → `{estimate, query, chunks, retrieved, cached, validation_retries (0 or 1), pipeline_ms, citation_report}`. Chain: idempotency lookup → reformulate → retrieve (with `RETRIEVAL_DISTANCE_THRESHOLD`) → assemble → generate → `verify_citations` (one corrective retry naming the dangling ids) → store. **502** for `ReformulationError`, `GenerationError` and `CitationValidationError`, each with its own `public_message`; **422** for `ContextAssemblyError`; **500** generic with no exception text — including an unwired embedder or store, because `RetrievalUnavailable` is not a `ChainError`. Nothing above the distance floor → **200** with `grounded=false`, `citations=[]`, `confidence_pct=0`, an all-zero `citation_report` and no generation call. A keyed replay → **200** with `cached=true` and the stored `pipeline_ms`. No auth
 - `POST /v1/estimate/stages/reformulate` — `{transcript}` → `{stage, latency_ms, query}`; **502** only for a transcript that is blank after cleaning
 - `POST /v1/estimate/stages/retrieve` — exactly one of `{query 1–20,000}` or `{estimation_query}`, plus `top_k 1–50`, `search_mode`, `rerank`, `rrf_k 1–1,000`, `distance_threshold 0–2` → `{stage, latency_ms, result, chunks}`; **502** when a requested rerank fails, **500** when retrieval is unwired
 - `POST /v1/estimate/stages/assemble` — `{chunks[≥1], max_tokens (default 3,000)}` → `{stage, latency_ms, context, sources}`; **422** `ContextAssemblyError`
@@ -257,7 +263,10 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
    reverted on 2026-09-27: at 4 dp any call cheaper than ~$0.00005 reads as `$0.0000`
    and vanishes from the totals. Display precision belongs in the client (`format_cost`
    in `streamlit_app_loader.py`), never in the pricing. Unifying the two tables is
-   outstanding — see spec 001's follow-ups.
+   outstanding — see spec 001's follow-ups. A provider echoes back a **dated**
+   snapshot id (`gpt-4o-mini-2024-07-18`), so `_estimate_cost` retries the lookup on
+   the undated alias; without that, every fallback call was billed by OpenAI and
+   reported as `$0.00`.
 7. `ESTIMATOR_API_BASE_URL` is read by the Streamlit apps directly via `getenv` — it is
    **not** part of `Settings`. Compose sets it to `http://api:8000`; it defaults to
    `http://localhost:8000`.
@@ -302,7 +311,11 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
     routes `gpt-*`/`o1`/`o3` to `OPENAI_API_KEY`, `claude*` to `ANTHROPIC_API_KEY`,
     and `deepseek*` to `DEEPSEEK_API_KEY` (falling back to the OpenAI slot). Sending
     the DeepSeek key to an OpenAI model is an auth error, not a fallback — the
-    `gpt-4o-mini` metadata extractor did exactly that once.
+    `gpt-4o-mini` metadata extractor did exactly that once. The LiteLLM fallback
+    deployment is `gpt-4o-mini` (`DEFAULT_FALLBACK_MODEL`), so it needs
+    `OPENAI_API_KEY`; it replaced `claude-haiku-4-5-20251001` on 2026-11-15. The
+    clients' sidebars import that constant — do not reintroduce a literal there,
+    which is how the UI once advertised a model the API was not using.
 16. **Legacy `/estimate` never touches Redis, the ledger or the fallback.** Only
     `/estimate/stream` and `/new-estimate` go through `LLMWrapper` (hence
     `EstimationCache` and the usage ledger). `llm_service.generate_estimation` calls
@@ -653,10 +666,42 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
     replay reports the **stored** `pipeline_ms`, not the cache's response time.
 84. **Citations are validated against `sources_of(context)`, not against the
     retrieved set.** A chunk truncated out of the prompt for the 3,000-token budget
-    was retrieved but cannot be cited; `validation.check_citations` rejects it, and
+    was retrieved but cannot be cited; `validation.verify_citations` rejects it, and
     after one corrective retry the request is a 502
     `CitationValidationError`. If you add a chunk to the prompt without adding it
     to `sources_of`, every honest citation to it fails; if you add it to
     `sources_of` without putting it in the prompt, you have reopened the hole the
-    check exists to close. `assemble` and `sources_of` share one inclusion
-    decision — keep it that way.
+    check exists to close. `assemble`, `sources_of` and `included_chunks` share one
+    inclusion decision — keep it that way.
+85. **Two `grounded` flags mean two different things.**
+    `GroundedEstimate.grounded` is the *context* fact: some retrieved chunk reached
+    the prompt. `EstimatedTask.grounded` is the *line* fact: this line is backed by
+    evidence. A live run legitimately returns `grounded=true` with lines whose
+    status is `insufficient` — the estimate was produced from evidence, and some of
+    its scope has none. Do not collapse the two; the UI, the report and the retry
+    policy all read them separately.
+86. **The schema, not the prompt, enforces per-line integrity.**
+    `EstimatedTask`'s validator rejects `grounded=true` with no sources,
+    `grounded=false` with sources, and `grounded=false` with hours. Instructor
+    retries a schema violation, so `estimator.generate_estimate` caps the call at
+    `max_retries=2` — six billed attempts on a model that keeps missing the rule is
+    a cost bug, not resilience. A cheaper model failing this validator is a
+    *prompt* problem: fix `system.j2`, not the validator.
+87. **`ragas` is an optional extra, never a `dev` dependency.** It pulls
+    `scikit-network`, which has no linux/py3.14 wheel and needs `g++`; the slim
+    image has none, so `dev` membership makes `uv sync` inside the `api` container
+    fail and takes `docker compose exec api pytest -q` with it. Score with
+    `uv run --extra ragas python scripts/score_ragas_s11.py …`. The collector needs
+    no part of that stack, and `ragas` also hard-imports
+    `langchain_community.chat_models.vertexai`, absent from langchain-community
+    0.4.x — the scorer installs a stub before importing it.
+88. **Provider-specific request options belong on the Router deployment, not on the
+    call.** LiteLLM's `Router` reuses ONE kwargs dict when it retries the fallback
+    deployment. The DeepSeek-only
+    `extra_body={"thinking": {"type": "disabled"}}` used to ride the call, so the
+    fallback answered `BadRequestError: Unrecognized request argument supplied:
+    thinking` — configured, and dead at the same time. `LLMWrapper._deployment_params`
+    now builds `litellm_params` per deployment (model, provider-correct `api_key`,
+    and the thinking switch when that deployment needs it); `_build_call_kwargs`
+    only adds it on the direct `model_override` path, which bypasses the Router.
+    Adding a provider-specific knob: put it on the deployment.

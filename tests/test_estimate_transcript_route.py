@@ -10,12 +10,17 @@ implementation instead of a property of the test's own dictionary.
 What this file pins:
 
 * 200 with the documented ``EstimateFromTranscriptResponse`` shape for a
-  grounded answer, and 200 with ``grounded=False`` when retrieval returns
-  nothing — with the real ``assemble``/``generate_estimate`` deciding that from
-  an empty chunk list;
+  grounded answer — including the per-line ``sources`` and the ``citation_report``
+  the Session-11 contract adds — and 200 with ``grounded=False`` when retrieval
+  returns nothing, with the real ``assemble``/``generate_estimate`` deciding that
+  from an empty chunk list;
 * 422 for a transcript below ``MIN_TRANSCRIPT_CHARS`` and for an unknown body
   field, before any stage runs;
 * 502 with the ``GenerationError`` public message and no leaked detail;
+* the citation policy: a planted dangling id triggers exactly ONE corrective
+  retry whose prompt feedback names it, a second failure is a 502, an unsupported
+  line is ``insufficient`` and is not retried, and one ``citation_report``
+  structlog event per run carries the counts and the ``request_id``;
 * ``cached=True`` on the second identical request with the same
   ``idempotency_key``, and the generator called only once;
 * the four ``/stages/*`` routes answer with ``StageEnvelope`` plus their stage
@@ -34,12 +39,9 @@ import importlib
 
 import pytest
 
-from app.generation.rag.errors import GenerationError
+from app.generation.rag.errors import CitationValidationError, GenerationError
 from app.generation.rag.retrieval.schemas import RetrievalResult, RetrievedChunk
 from app.generation.rag.schemas import (
-    Citation,
-    EstimatedModule,
-    EstimatedTask,
     EstimateFromTranscriptResponse,
     EstimationQuery,
     GroundedEstimate,
@@ -75,7 +77,50 @@ RESPONSE_KEYS = {
     "cached",
     "validation_retries",
     "pipeline_ms",
+    "citation_report",
 }
+
+#: The per-line citation report the response carries (Session 11). Spelled out
+#: here rather than imported so a missing field is a failing assertion, not a
+#: collection error while the contract is being implemented.
+#:
+#: ``has_dangling`` is deliberately *not* required here: the contract declares it
+#: as a derived property of the report, so it may or may not be serialised. The
+#: tests accept both and assert ``has_dangling`` is False explicitly.
+REPORT_KEYS = {
+    "total_lines",
+    "grounded_lines",
+    "dangling_lines",
+    "insufficient_lines",
+    "verified_citations",
+    "dangling_citations",
+    "lines",
+}
+
+
+def assert_report_shape(report: dict, *, dangling: bool = False) -> None:
+    """The report carries the contracted keys and agrees with ``has_dangling``."""
+    assert REPORT_KEYS <= set(report) <= REPORT_KEYS | {"has_dangling"}, sorted(report)
+    assert report.get("has_dangling", False) is dangling
+    # The counts are a partition of ``total_lines``, which is what makes the
+    # report readable at a glance in the UI.
+    assert (
+        report["grounded_lines"]
+        + report["dangling_lines"]
+        + report["insufficient_lines"]
+        == report["total_lines"]
+    ), report
+
+#: The subset the ``citation_report`` structlog event must carry.
+REPORT_LOG_KEYS = (
+    "request_id",
+    "total_lines",
+    "grounded_lines",
+    "dangling_lines",
+    "insufficient_lines",
+    "verified_citations",
+    "dangling_citations",
+)
 
 _UNSET = object()
 #: Sentinel for ``install_stages``: leave this stage as the real implementation.
@@ -112,30 +157,87 @@ def sample_chunk() -> RetrievedChunk:
     )
 
 
+def estimate_payload(
+    *,
+    source_ids: list[int] | None = None,
+    citation_ids: list[int] | None = None,
+    task_grounded: bool = True,
+    confidence_pct: int = 74,
+) -> dict:
+    """A payload satisfying the Session-11 per-line citation contract.
+
+    ``source_ids`` feed the task's ``sources``; ``citation_ids`` feed the
+    estimate-level ``citations`` the verifier also checks. Passing ``999`` to
+    either is how a planted dangling id is expressed.
+    """
+    sources = [1] if source_ids is None else source_ids
+    citations = sources if citation_ids is None else citation_ids
+    if task_grounded:
+        task = {
+            "name": "OAuth 2.0 flow",
+            "estimated_hours": 160,
+            "rationale": "The retrieved authentication budget records 120 h plus 40 h.",
+            "grounded": True,
+            "sources": [
+                {
+                    "chunk_id": chunk_id,
+                    "document_id": 10,
+                    "evidence": "The authentication module took 120 hours.",
+                }
+                for chunk_id in sources
+            ],
+        }
+        module_hours = 160
+        total_hours = 160
+    else:
+        task = {
+            "name": "OAuth 2.0 flow",
+            "estimated_hours": None,
+            "rationale": "No retrieved budget covered PKCE refresh-token rotation.",
+            "grounded": False,
+            "sources": [],
+        }
+        module_hours = 0
+        total_hours = 0
+
+    return {
+        "summary": "Authentication backend, 160 hours.",
+        "modules": [
+            {
+                "name": "Authentication",
+                "tasks": [task],
+                "estimated_hours": module_hours,
+            }
+        ],
+        "total_hours": total_hours,
+        "citations": [
+            {
+                "chunk_id": chunk_id,
+                "budget_id": "BUD-2024-001",
+                "claim": "Supports the authentication estimate.",
+            }
+            for chunk_id in citations
+        ],
+        "confidence_pct": confidence_pct if task_grounded else 0,
+        "grounded": task_grounded,
+    }
+
+
 def sample_estimate(
-    *, chunk_ids: list[int] | None = None, grounded: bool = True
+    *,
+    source_ids: list[int] | None = None,
+    citation_ids: list[int] | None = None,
+    task_grounded: bool = True,
+    confidence_pct: int = 74,
 ) -> GroundedEstimate:
-    ids = [1] if chunk_ids is None else chunk_ids
-    return GroundedEstimate(
-        summary="Authentication backend, 160 hours.",
-        modules=[
-            EstimatedModule(
-                name="Authentication",
-                tasks=[EstimatedTask(name="OAuth 2.0 flow", estimated_hours=160)],
-                estimated_hours=160,
-            )
-        ],
-        total_hours=160,
-        citations=[
-            Citation(
-                chunk_id=chunk_id,
-                budget_id="BUD-2024-001",
-                claim="Supports the authentication estimate.",
-            )
-            for chunk_id in ids
-        ],
-        confidence_pct=74 if grounded else 0,
-        grounded=grounded,
+    """The estimate the fake generator returns, validated by the real schema."""
+    return GroundedEstimate.model_validate(
+        estimate_payload(
+            source_ids=source_ids,
+            citation_ids=citation_ids,
+            task_grounded=task_grounded,
+            confidence_pct=confidence_pct,
+        )
     )
 
 
@@ -387,7 +489,8 @@ def test_a_grounded_response_has_the_documented_shape(chain, client) -> None:
     assert set(body) == RESPONSE_KEYS
     assert body["cached"] is False
     assert body["retrieved"] == len(body["chunks"]) == 1
-    assert body["validation_retries"] in (0, 1)
+    # A clean estimate is never retried.
+    assert body["validation_retries"] == 0
     assert body["pipeline_ms"] >= 0
 
     estimate = body["estimate"]
@@ -396,18 +499,46 @@ def test_a_grounded_response_has_the_documented_shape(chain, client) -> None:
     assert [citation["chunk_id"] for citation in estimate["citations"]] == [1]
     assert estimate["confidence_pct"] == 74
 
+    task = estimate["modules"][0]["tasks"][0]
+    assert task["grounded"] is True
+    assert task["estimated_hours"] == 160
+    assert [source["chunk_id"] for source in task["sources"]] == [1]
+    assert task["sources"][0]["document_id"] == 10
+
+    report = body["citation_report"]
+    assert_report_shape(report)
+    assert report["total_lines"] == 1
+    assert report["grounded_lines"] == 1
+    assert report["dangling_lines"] == 0
+    assert report["insufficient_lines"] == 0
+    assert report["dangling_citations"] == []
+    line = report["lines"][0]
+    assert set(line) == {
+        "module",
+        "component",
+        "status",
+        "cited_chunk_ids",
+        "dangling_chunk_ids",
+    }
+    assert line["module"] == "Authentication"
+    assert line["component"] == "OAuth 2.0 flow"
+    assert line["status"] == "grounded"
+    assert line["cited_chunk_ids"] == [1]
+    assert line["dangling_chunk_ids"] == []
+
     assert set(body["query"]) == set(EstimationQuery.model_fields)
     assert set(body["chunks"][0]) == set(RetrievedChunk.model_fields)
     # The body validates against the declared response model, not just its keys.
     parsed = EstimateFromTranscriptResponse.model_validate(body)
     assert parsed.retrieved == 1
     assert parsed.estimate.grounded is True
+    assert parsed.citation_report.has_dangling is False
     # ``chunks`` is declared ``list`` (loose, to avoid a circular import), so a
     # validated body keeps the chunks as dicts — assert on the ids either way.
     assert [_chunk_id(chunk) for chunk in parsed.chunks] == [1]
     assert recorder.reformulate, "the reformulator was never called"
     assert recorder.retrieve, "retrieval was never called"
-    assert recorder.generate, "generation was never called"
+    assert len(recorder.generate) == 1, "a clean estimate must not be retried"
 
 
 def test_an_empty_retrieval_is_a_200_with_grounded_false(chain, client) -> None:
@@ -427,8 +558,15 @@ def test_an_empty_retrieval_is_a_200_with_grounded_false(chain, client) -> None:
     assert body["estimate"]["grounded"] is False
     assert body["estimate"]["citations"] == []
     assert body["estimate"]["confidence_pct"] == 0
-    # Nothing was retrieved, so nothing was generated.
+    # Nothing was retrieved, so nothing was generated and nothing was verified.
     assert recorder.generate == []
+    report = body["citation_report"]
+    assert_report_shape(report)
+    assert report["total_lines"] == report["grounded_lines"] == 0
+    assert report["dangling_lines"] == report["insufficient_lines"] == 0
+    assert report["verified_citations"] == 0
+    assert report["dangling_citations"] == []
+    assert report["lines"] == []
 
 
 # --- 422, before any stage --------------------------------------------------
@@ -489,6 +627,141 @@ def test_a_success_body_carries_no_traceback_or_key(chain, client) -> None:
     assert SECRET not in response.text
 
 
+# --- citation report and the corrective retry -------------------------------
+
+
+def make_sequence(*estimates):
+    """A fake generator that answers with ``estimates`` in order, then the last."""
+    calls: list[dict] = []
+
+    async def generate(*args, **kwargs):
+        calls.append(kwargs)
+        index = min(len(calls) - 1, len(estimates) - 1)
+        return estimates[index]
+
+    return generate, calls
+
+
+def test_a_dangling_citation_is_retried_once_and_the_report_is_returned(
+    chain, client
+) -> None:
+    """One planted id -> one corrective retry naming it -> the clean report."""
+    dangling = sample_estimate(source_ids=[999], citation_ids=[999])
+    generate, calls = make_sequence(dangling, sample_estimate())
+    chain(generate=generate)
+
+    response = post(client, {"transcript": TRANSCRIPT})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["validation_retries"] == 1
+    assert len(calls) == 2, "the chain must retry exactly once"
+    # The retry is directed: the prompt feedback names the dangling id.
+    assert "999" in repr(calls[1])
+
+    report = body["citation_report"]
+    assert report["total_lines"] == 1
+    assert report["grounded_lines"] == 1
+    assert report["dangling_lines"] == 0
+    assert report["dangling_citations"] == []
+    assert report["lines"][0]["status"] == "grounded"
+    assert report["lines"][0]["dangling_chunk_ids"] == []
+
+
+def test_a_second_dangling_estimate_is_a_502(chain, client) -> None:
+    """A second invention is not a flake: exactly two attempts, then 502."""
+    dangling = sample_estimate(source_ids=[999], citation_ids=[999])
+    generate, calls = make_sequence(dangling)
+    chain(generate=generate)
+
+    response = post(client, {"transcript": TRANSCRIPT})
+
+    assert response.status_code == 502, response.text
+    assert response.json() == {"detail": CitationValidationError.public_message}
+    assert len(calls) == 2, "one corrective retry, never an open-ended loop"
+    assert SECRET not in response.text
+    assert "Traceback" not in response.text
+
+
+def test_an_ungrounded_line_is_reported_as_insufficient_without_a_retry(
+    chain, client
+) -> None:
+    generate, calls = make_sequence(sample_estimate(task_grounded=False, citation_ids=[]))
+    chain(generate=generate)
+
+    response = post(client, {"transcript": TRANSCRIPT})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["validation_retries"] == 0
+    assert len(calls) == 1, "an unsupported line is not a dangling citation"
+    report = body["citation_report"]
+    assert report["total_lines"] == 1
+    assert report["grounded_lines"] == 0
+    assert report["insufficient_lines"] == 1
+    assert report["dangling_lines"] == 0
+    assert report["dangling_citations"] == []
+    line = report["lines"][0]
+    assert line["status"] == "insufficient"
+    assert line["cited_chunk_ids"] == []
+    assert line["dangling_chunk_ids"] == []
+
+
+class LogRecorder:
+    """A structlog-shaped recorder, patched onto the orchestrator's module ``log``.
+
+    ``structlog.testing.capture_logs`` is not used here on purpose:
+    ``app.main.configure_logging`` sets ``cache_logger_on_first_use=True``, so a
+    bound logger that has already emitted keeps its processor chain and would
+    silently swallow the capture depending on test order. Replacing the module
+    attribute is deterministic and asserts the same contract.
+    """
+
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+
+    def _record(self, event: str, **fields) -> None:
+        self.events.append({"event": event, **fields})
+
+    info = _record
+    warning = _record
+    error = _record
+    debug = _record
+
+    def named(self, event: str) -> list[dict]:
+        return [entry for entry in self.events if entry.get("event") == event]
+
+
+def test_the_citation_report_is_logged_as_a_structlog_event(
+    chain, client, monkeypatch
+) -> None:
+    """One event per run, correlated by ``request_id``, carrying the counts."""
+    orchestrator = _module_or_none("app.generation.rag.orchestrator")
+    assert orchestrator is not None
+    recorder = LogRecorder()
+    monkeypatch.setattr(orchestrator, "log", recorder)
+
+    chain()
+
+    response = post(
+        client, {"transcript": TRANSCRIPT, "idempotency_key": "log-report-001"}
+    )
+
+    assert response.status_code == 200, response.text
+    events = recorder.named("citation_report")
+    assert len(events) == 1, [entry.get("event") for entry in recorder.events]
+    event = events[0]
+    for key in REPORT_LOG_KEYS:
+        assert key in event, (key, sorted(event))
+    assert event["total_lines"] == 1
+    assert event["grounded_lines"] == 1
+    assert event["dangling_lines"] == 0
+    assert event["insufficient_lines"] == 0
+    assert event["dangling_citations"] == []
+    # The idempotency key gives this run a non-None correlation id.
+    assert event["request_id"]
+
+
 # --- idempotency ------------------------------------------------------------
 
 
@@ -504,6 +777,7 @@ def test_the_second_identical_request_is_cached(chain, client) -> None:
     assert second.status_code == 200, second.text
     assert second.json()["cached"] is True
     assert second.json()["estimate"] == first.json()["estimate"]
+    assert second.json()["citation_report"] == first.json()["citation_report"]
     # A replay must not pay for a second generation.
     assert len(recorder.generate) == 1
 

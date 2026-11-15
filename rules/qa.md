@@ -25,11 +25,12 @@ uv run pytest tests/test_sessions_api.py -q
 # 17 passed in 0.84s
 
 uv run pytest -q
-# 664 passed, 18 skipped, 3 warnings in 11s   (Session 9 baseline; report your own run)
+# 989 passed, 24 skipped, 3 warnings in 25s   (report your own run; the skips are the
+#                                              opt-in postgres modules)
 
 $env:TEST_DATABASE_URL="postgresql+psycopg://estimator:estimator@localhost:5433/estimator"
 uv run pytest -q
-# 682 passed, 0 skipped   (adds the opt-in Postgres modules)
+# 1013 passed   (the same suite plus the opt-in Postgres modules; nothing skipped)
 ```
 
 Rules:

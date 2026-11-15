@@ -319,10 +319,23 @@ EstimationQuery{summary (1..2,000),
                 source ("llm" | "fallback", default "llm")}
 
 Citation{chunk_id, budget_id (str | null), claim (1..500)}
-EstimatedTask{name (1..200), estimated_hours (0..10,000)}
+SourceReference{chunk_id (int), document_id (int), evidence (1..1,000)}   # Session 11
+EstimatedTask{name (1..200),
+              estimated_hours (0..10,000 | null, default null),
+              rationale (str | null, default null),
+              grounded (bool, default false),
+              sources (list[SourceReference], default [])}          # Session 11
 EstimatedModule{name (1..200), tasks (1..30), estimated_hours (0..100,000)}
 GroundedEstimate{summary (1..2,000), modules (≤20), total_hours (0..1,000,000),
                  citations (unbounded), confidence_pct (0..100), grounded}
+
+CitationReport{total_lines (≥0), grounded_lines (≥0), dangling_lines (≥0),
+               insufficient_lines (≥0), verified_citations (≥0),
+               dangling_citations (list[int], sorted + de-duplicated),
+               lines (list[LineCitation]), has_dangling (derived)}   # Session 11
+LineCitation{module, component,
+             status ("grounded" | "dangling" | "insufficient"),
+             cited_chunk_ids (list[int]), dangling_chunk_ids (list[int])}
 
 EstimateFromTranscriptRequest{transcript (100..50,000),
                               idempotency_key (≤128 | null),
@@ -332,7 +345,8 @@ EstimateFromTranscriptRequest{transcript (100..50,000),
 EstimateFromTranscriptResponse{estimate: GroundedEstimate,
                                query: EstimationQuery,
                                chunks (list), retrieved (≥0), cached,
-                               validation_retries (0..1), pipeline_ms (≥0)}
+                               validation_retries (0..1), pipeline_ms (≥0),
+                               citation_report: CitationReport}
 StageEnvelope{stage ("reformulate" | "retrieve" | "assemble" | "generate"),
               latency_ms (≥0)}
 ```
@@ -346,6 +360,15 @@ StageEnvelope{stage ("reformulate" | "retrieve" | "assemble" | "generate"),
 - `grounded` is the honesty flag: `False` means no chunk reached the prompt, and
   the estimate carries no modules, no hours and no citations. `confidence_pct` is
   `0` in that case.
+- **`EstimatedTask`'s validator is the per-line integrity rule** (Session 11).
+  `grounded=true` requires at least one source; `grounded=false` forbids sources
+  **and** hours. So a line can neither invent hours for scope nobody retrieved nor
+  cite evidence it did not name. `rationale` is where an unsupported line says
+  what is missing.
+- **Two `grounded` flags, deliberately.** `GroundedEstimate.grounded` is the
+  context fact (some chunk reached the prompt); `EstimatedTask.grounded` is the
+  line fact. A response can be `grounded=true` with `insufficient` lines, and that
+  is the honest shape rather than a contradiction.
 - No Pydantic validator enforces `total_hours == sum(modules.estimated_hours)` or
   the per-module sum. The generation prompt states both as rules; the schema only
   bounds the values.
@@ -359,7 +382,8 @@ Bounds are module constants, shared by the schemas, the router and the tests:
 `MIN_TRANSCRIPT_CHARS = 100`, `MAX_TRANSCRIPT_CHARS = 50_000`,
 `MAX_SEARCH_QUERY_CHARS = 2_000`, `MAX_SUMMARY_CHARS = 2_000`, `MAX_MODULES = 20`,
 `MAX_TASKS_PER_MODULE = 30`, `MAX_NAME_CHARS = 200`,
-`MAX_CITATION_CLAIM_CHARS = 500`, `MAX_IDEMPOTENCY_KEY_CHARS = 128`.
+`MAX_CITATION_CLAIM_CHARS = 500`, `MAX_EVIDENCE_CHARS = 1_000`,
+`MAX_IDEMPOTENCY_KEY_CHARS = 128`.
 
 The four stage request models are router-local, the same convention as the session
 router's response models: `StageReformulateRequest{transcript}`,

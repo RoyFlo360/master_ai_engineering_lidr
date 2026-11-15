@@ -23,6 +23,8 @@ for finding *that* a decision exists.
 | 015 | [Session 9: HNSW index and query-time ef_search](../specs/015-session-9-hnsw-index.md) | Implemented | `ix_chunks_embedding_hnsw` on `chunks.embedding` (`vector_cosine_ops`, m = 16, ef_construction = 128) and `SET LOCAL hnsw.ef_search = 40` in `ChunkStore.search`. Replaces spec 012's sequential-scan baseline; no retrieval semantics change. |
 | 016 | [Session 10: hybrid search and cross-encoder reranking](../specs/016-session-10-hybrid-and-rerank.md) | Implemented | Vector and full-text branches fused with RRF, an optional cross-encoder rerank, `POST /v1/retrieval/search`, and migration `0004_rag_fts`. Measured on 60 chunks: hybrid showed no lift and reranking cost ~36× latency for no precision@5 gain, so both stay off by default. |
 | 017 | [Session 10: grounded estimation from a transcript](../specs/017-session-10-grounded-estimation.md) | Implemented | The T0B chain — reformulate, retrieve behind a 0.65 distance floor, assemble `<source>` context, generate, validate citations with one corrective retry — behind `POST /v1/estimate/from-transcript` and four stage routes, with an in-process idempotency store. An unrelated brief returns `grounded=false` instead of a guess. |
+| 018 | [Session 11: verifiable line-level citations](../specs/018-session-11-verifiable-citations.md) | Implemented | Per-line `SourceReference{chunk_id, document_id, evidence}`, a `grounded` flag with schema-enforced integrity, `verify_citations` → `CitationReport` (grounded / dangling / insufficient), `document_id` in the context block, and the report in the response. |
+| 019 | [Session 11: RAGAS generation-quality baseline](../specs/019-session-11-ragas-baseline.md) | Implemented | A five-query golden generation set with corpus-derived `ground_truth`, a collector over the real chain, and a RAGAS scorer producing `faithfulness`, `answer_relevancy`, `context_precision` and `context_recall` with an average row. |
 
 `specs/TEMPLATE.md` is the starting point for a new spec; `specs/README.md` explains
 the workflow and status vocabulary.
@@ -56,3 +58,9 @@ the workflow and status vocabulary.
   the distance floor that turns an unrelated brief into `grounded=false`. Its
   non-goals follow the brief (no metadata filters, no query expansion, no
   multi-index routing), and it adds none of them.
+- 018 and 019 are **Implemented** (Session 11). 018 is the per-line citation
+  contract — schema, verifier, prompt, response field and the Streamlit tab; its
+  evidence is a live run (6 lines, 4 grounded, 0 dangling, 2 insufficient). 019 is
+  the RAGAS baseline — the golden generation set, the collector and the scorer,
+  with the measured table in `session11_report.md`. 019 also records why
+  `context_precision` = 1.000 is an artefact of a 60-chunk corpus, not a result.

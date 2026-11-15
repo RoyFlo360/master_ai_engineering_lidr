@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import ENV_FILE, Settings
+from app.config import DEFAULT_FALLBACK_MODEL, ENV_FILE, Settings
+from app.services.llm_wrapper import MODEL_COSTS
 from tests.factories import build_settings
 
 
@@ -78,3 +79,38 @@ def test_unknown_provider_is_rejected():
     """LLM_PROVIDER only accepts providers the service can actually call."""
     with pytest.raises(ValidationError):
         build_settings(LLM_PROVIDER="openai", LLM_MODEL="gpt-4o-mini")
+
+
+# --- the fallback deployment has one home ----------------------------------
+
+
+def test_the_fallback_default_is_the_openai_mini_model():
+    assert DEFAULT_FALLBACK_MODEL == "gpt-4o-mini"
+
+
+def test_settings_take_the_fallback_from_the_shared_constant():
+    """One literal: a second copy is what let the UI claim a model the API unused."""
+    assert Settings.model_fields["FALLBACK_MODEL"].default == DEFAULT_FALLBACK_MODEL
+
+
+def test_the_fallback_model_is_priced():
+    """An unpriced model reports $0 per call, so the fallback must be in the table."""
+    assert DEFAULT_FALLBACK_MODEL in MODEL_COSTS
+
+
+@pytest.mark.parametrize(
+    "client_name", ["streamlit_app_loader.py", "streamlit_app.py"]
+)
+def test_each_streamlit_client_shows_the_shared_fallback_default(client_name: str):
+    """Read the sources, do not import them: both render widgets at import time.
+
+    The sidebar label must come from ``DEFAULT_FALLBACK_MODEL``, not from a local
+    string literal — the two drifted once and the UI advertised an unused model.
+    """
+    source = (Path(__file__).resolve().parent.parent / client_name).read_text(
+        encoding="utf-8"
+    )
+
+    assert 'getenv("FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)' in source
+    assert "claude-haiku" not in source
+    assert "from app.config import DEFAULT_FALLBACK_MODEL" in source

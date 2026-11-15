@@ -193,12 +193,13 @@ is English and the transcripts are usually Spanish, so translating is part of
 reformulation — a Spanish `search_query` matches nothing. `confidence` is a third,
 separate field: how complete the brief was, not how good the query is.
 
-**Context assembly** — rendering ranked chunks as `<source id=… budget=… sector=…
-year=…>` blocks under a token budget. `app/generation/rag/context_assembler.py` is
-pure (no I/O, no LLM), keeps rank order, and truncates **whole chunks**:
-`MAX_CONTEXT_TOKENS = 3000` approximated as `len(text) // 4`, with the first chunk
-always kept. `sources_of(chunks)` returns exactly the ids that made it into the
-text.
+**Context assembly** — rendering ranked chunks as `<source id=… document_id=…
+budget=… sector=… year=…>` blocks under a token budget.
+`app/generation/rag/context_assembler.py` is pure (no I/O, no LLM), keeps rank
+order, and truncates **whole chunks**: `MAX_CONTEXT_TOKENS = 3000` approximated as
+`len(text) // 4`, with the first chunk always kept. `sources_of(chunks)` returns
+exactly the ids that made it into the text, and `included_chunks(chunks)` the
+chunks themselves — RAGAS `contexts` must be the latter, not the retrieved list.
 
 **Distance floor** — the cosine-distance ceiling above which a retrieved chunk is
 not evidence. `Settings.RETRIEVAL_DISTANCE_THRESHOLD` defaults to `0.65` and is
@@ -209,18 +210,32 @@ floor (distance ≤ 0.65) the chain returns `grounded=false` — not a low-confi
 estimate.
 
 **Grounded / ungrounded estimate** — a grounded estimate was produced from
-`<source>` blocks that reached the prompt: `GroundedEstimate.grounded` is `True`
-and every `Citation.chunk_id` is one of them. An ungrounded estimate means the
-prompt had no context, so the model was **not called at all** and the response
-carries no modules, no hours, `citations=[]`, `confidence_pct=0`. It is an answer,
-not a failure, and retrying it will not change it.
+`<source>` blocks that reached the prompt: `GroundedEstimate.grounded` is `True`.
+An ungrounded estimate means the prompt had no context, so the model was **not
+called at all** and the response carries no modules, no hours, `citations=[]`,
+`confidence_pct=0` and an all-zero `CitationReport`. It is an answer, not a
+failure, and retrying it will not change it.
 
-**Citation validation** — checking every `Citation.chunk_id` against
-`sources_of(context)`, the ids the model was actually shown.
-`app/generation/rag/validation.py` is pure and reports the offending ids; the
-orchestrator regenerates **once**, naming them in the prompt, and raises
-`CitationValidationError` if the second estimate still cites something unknown.
-A chunk truncated out of the context for budget cannot be cited, even though it
+**Grounded / insufficient line** (Session 11) — the *per-line* counterpart, and a
+different fact from the estimate-level flag. `EstimatedTask.grounded=true` means
+the line is backed by `sources`; `false` means no retrieved chunk covers that
+scope, so the line carries `estimated_hours: null`, no sources, and a `rationale`
+naming what is missing. A response is routinely `grounded=true` with
+`insufficient` lines.
+
+**Dangling citation** — a cited `chunk_id` that was never in the retrieved context
+(and so cannot be in `sources_of`). The term is the brief's; the code calls the
+line status `dangling` and lists the ids in `CitationReport.dangling_citations`.
+It is a quality defect, not a formatting one: the line looks evidence-backed and
+is not.
+
+**Citation verification** — `validation.verify_citations(estimate, ids)` checks
+every line's `sources[].chunk_id` **and** the estimate-level `citations` against
+`sources_of(context)`, and returns a `CitationReport` separating grounded,
+dangling and insufficient lines. The orchestrator logs that report once per run
+(keyed by `request_id`), regenerates **once** naming the dangling ids, and raises
+`CitationValidationError` if the second estimate is still dangling. A chunk
+truncated out of the context for budget cannot be cited, even though it
 was retrieved.
 
 **Idempotency key** — the optional `idempotency_key` on

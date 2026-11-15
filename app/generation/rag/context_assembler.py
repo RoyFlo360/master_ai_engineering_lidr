@@ -7,8 +7,9 @@ built from — ``validation.py`` then compares the model's citations against wha
 was actually shown, not against what retrieval wished it had shown.
 
 The block format is deliberately XML-like: the generation prompt points at
-``<source id="...">`` and asks for that id in every citation, so the ids stay
-unambiguous even when the chunk text itself contains angle brackets. Content is
+``<source id="..." document_id="...">`` and asks for both ids in every citation,
+so the ids stay unambiguous even when the chunk text itself contains angle
+brackets. Content is
 inserted verbatim — it is the evidence the model must read and quote, so rewriting
 it would edit the corpus — and a chunk that literally contained ``</source>`` could
 therefore forge a block. That failure is fail-closed rather than silent: a forged id
@@ -37,8 +38,14 @@ _SEPARATOR = "\n\n"
 
 #: One source block. Attribute values are escaped; the content is corpus text and
 #: is inserted verbatim so the model quotes what the corpus actually says.
+#:
+#: The attribute order is fixed so the block shape cannot depend on corpus data.
+#: ``document_id`` is carried next to ``id`` because a Session-11 estimate line
+#: names both ids; a block without it would leave the model guessing which
+#: historical document a chunk belongs to.
 _BLOCK_TEMPLATE = (
-    '<source id="{chunk_id}" budget="{budget_id}" sector="{sector}" year="{year}">\n'
+    '<source id="{chunk_id}" document_id="{document_id}" budget="{budget_id}" '
+    'sector="{sector}" year="{year}">\n'
     "{content}\n"
     "</source>"
 )
@@ -68,6 +75,7 @@ def _block(chunk: RetrievedChunk) -> str:
     """
     return _BLOCK_TEMPLATE.format(
         chunk_id=chunk.chunk_id,
+        document_id=chunk.document_id,
         budget_id=_attr(chunk.budget_id or "unknown"),
         sector=_attr(chunk.sector),
         year=_attr(chunk.project_year),
@@ -92,9 +100,10 @@ def _included_blocks(
 ) -> list[tuple[RetrievedChunk, str]]:
     """The chunks that fit the budget, paired with their rendered block.
 
-    Shared by :func:`assemble` and :func:`sources_of` so the two cannot disagree
-    about what the model saw. Budget accounting measures the joined text (not the
-    blocks one by one) so the separators cannot push the result over the limit.
+    The single inclusion decision behind :func:`assemble`, :func:`sources_of` and
+    :func:`included_chunks`, so the three cannot disagree about what the model
+    saw. Budget accounting measures the joined text (not the blocks one by one)
+    so the separators cannot push the result over the limit.
     """
     included: list[tuple[RetrievedChunk, str]] = []
     rendered: list[str] = []
@@ -154,6 +163,23 @@ def assemble_with_sources(
         _SEPARATOR.join(block for _chunk, block in included),
         {chunk.chunk_id for chunk, _rendered in included},
     )
+
+
+def included_chunks(
+    chunks: list[RetrievedChunk], *, max_tokens: int = MAX_CONTEXT_TOKENS
+) -> list[RetrievedChunk]:
+    """The chunks whose blocks :func:`assemble` actually emitted, in rank order.
+
+    The inclusion decision is computed by the same helper that builds the text and
+    the citable id set (:func:`_included_blocks`), so the three cannot disagree by
+    construction. Returning chunks rather than ids is what the RAGAS ``contexts``
+    collector needs: the evaluated context must be the text that reached the
+    prompt, not the retrieved list before truncation.
+
+    ``max_tokens`` is keyword-only and defaults to the same budget
+    :func:`assemble` uses, for the same reason :func:`sources_of` does.
+    """
+    return [chunk for chunk, _block_text in _included_blocks(chunks, max_tokens)]
 
 
 def sources_of(

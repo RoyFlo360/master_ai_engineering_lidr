@@ -48,6 +48,11 @@ Every route declares `response_model` except the SSE endpoint. See
 | `POST /embeddings/compare` | `CompareResponse` (stats + top-k per strategy) |
 | `POST /search` | retired in Session 10; the route no longer exists |
 | `POST /v1/retrieval/search` | `RetrievalResult` (declares 502 on reranker failure) |
+| `POST /v1/estimate/from-transcript` | `EstimateFromTranscriptResponse` (declares 422/500/502) |
+| `POST /v1/estimate/stages/reformulate` | `StageReformulateResponse` (declares 502) |
+| `POST /v1/estimate/stages/retrieve` | `StageRetrieveResponse` (declares 500/502) |
+| `POST /v1/estimate/stages/assemble` | `StageAssembleResponse` (declares 422) |
+| `POST /v1/estimate/stages/generate` | `StageGenerateResponse` (declares 502) |
 | `POST /api/v1/ingestion/runs` | `IngestionRunResponse` |
 | `GET /api/v1/ingestion/jobs/{job_id}` | `IngestionJobView` |
 | `GET /health` | plain `dict` |
@@ -59,6 +64,8 @@ Every route declares `response_model` except the SSE endpoint. See
 | `POST /api/v1/estimate` | 200 | 422 body validation; 500 `LLMServiceError` |
 | `POST /api/v1/new-estimate` | 200 | 422 body validation; 502 upstream failure |
 | `POST /v1/retrieval/search` | 200 | 422 body validation; 502 reranker unavailable; 500 embedder/store unavailable |
+| `POST /v1/estimate/from-transcript` | 200 | 422 body validation or assembly failure; 502 reformulation, generation or citation validation; 500 generic (including an unwired embedder/store). No chunks past the distance floor is a 200 with `grounded=false`, not an error |
+| `POST /v1/estimate/stages/*` | 200 | 422 on the body; 502 on a failed stage; 500 when retrieval is unwired. The stage routes never validate citations — that policy belongs to the chain |
 | `GET /api/v1/usage` | 200 | — |
 | `POST /api/v1/estimate/stream` | 200 (SSE) | 422 body validation; errors after the first frame arrive as an `error` SSE frame, not a status |
 | `POST /sessions` | 201 | — |

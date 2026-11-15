@@ -69,6 +69,26 @@ dev = [
     "pytest>=9.1.1",
 ]
 
+[project.optional-dependencies]
+# Session 11 (spec 019) — RAGAS generation baseline: HOST-ONLY scoring stack.
+#
+# An extra rather than a `dev` dependency on purpose. `ragas` pulls
+# `scikit-network`, which has no linux/py3.14 wheel and must compile; the slim
+# image has no g++, so putting it in `dev` makes `uv sync` inside the container
+# fail (and with it `docker compose exec api pytest -q`). Scoring never happens
+# inside the image — it needs OPENAI_API_KEY and a live corpus — so the runtime
+# and the container's test environment stay free of it.
+#
+#   uv run --extra ragas python scripts/score_ragas_s11.py samples.json
+#
+# The collector (`scripts/eval_generation_s11.py`) does not use this stack at
+# all; `ragas` also imports `langchain_community.chat_models.vertexai`, which
+# langchain-community 0.4.x no longer ships, so the scorer installs a stub.
+ragas = [
+    "ragas>=0.4",
+    "datasets>=2.19",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

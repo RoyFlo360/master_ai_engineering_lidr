@@ -1,119 +1,179 @@
-"""Citation validation: an estimate may only cite chunks it was actually shown.
+"""Citation validation: every estimate *line* must rest on evidence it was shown.
 
-Why this is a separate module: the check is pure and cheap, so it can be tested
-without an LLM, a database or an HTTP client. The *policy* on a failure is not
-pure — it costs a provider call — so it lives in the orchestrator instead:
+Session 11 replaces the old boolean ``check_citations`` with a per-line report.
+Referential integrity is necessary but insufficient on its own: a citation can be
+real while the number beside it is invented, and a flat ``ok`` flag cannot say
+*which* module or task is unsupported. :func:`verify_citations` therefore walks
+``modules[].tasks[]`` and classifies every line as one of
 
-1. ``check_citations`` reports the offending ids.
+* ``grounded`` — the line declares evidence and every cited id was retrieved;
+* ``dangling`` — the line declares evidence but cites an id nobody retrieved;
+* ``insufficient`` — the line is explicitly ungrounded (no sources, no hours).
+
+Estimate-level ``citations`` are checked too, so a fabricated id cannot hide by
+moving up a level.
+
+Why this is a separate module: the verifier is pure and cheap, so it can be tested
+without an LLM, a database or an HTTP client. The *policy* on a dangling id is not
+pure — it costs a provider call — so it lives in the orchestrator:
+
+1. ``verify_citations`` reports the offending ids (``dangling_citations``).
 2. The orchestrator regenerates **once**, passing those ids to the prompt
    (``estimator.generate_estimate(..., invalid_citation_ids=...)``).
-3. If the second estimate still cites something unknown,
-   ``CitationValidationError`` is raised. A second invention is not a flake, it
-   is a broken prompt, and returning it as if it were grounded would defeat the
-   point of the flag.
+3. If the second estimate still has a dangling id, ``CitationValidationError`` is
+   raised. A second invention is not a flake, it is a broken prompt, and
+   returning it as if it were grounded would defeat the point of the report.
 
-``strip_unknown`` is the non-retrying alternative: drop the unsupported claims
-and mark the estimate ungrounded when nothing traceable is left.
+Import note: this module deliberately does **not** import ``schemas`` at runtime
+(only under ``TYPE_CHECKING``). ``EstimateFromTranscriptResponse`` carries a
+``CitationReport``, so ``schemas`` imports *this* module; a runtime import back
+would close the cycle. The verifier only needs the attributes it walks, which is
+also what keeps it usable with any estimate-shaped object.
 """
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Literal
+
 from pydantic import BaseModel, Field
 
-from app.generation.rag.schemas import GroundedEstimate
+if TYPE_CHECKING:  # pragma: no cover - typing only, no runtime cycle
+    from app.generation.rag.schemas import GroundedEstimate
+
+#: One line of the report. ``component`` is the task name: the schema keeps
+#: ``EstimatedTask.name`` rather than renaming it to ``component``.
+LineStatus = Literal["grounded", "dangling", "insufficient"]
 
 
-class CitationCheck(BaseModel):
-    """Result of comparing an estimate's citations with the retrieved ids."""
+class LineCitation(BaseModel):
+    """The verdict for one line of the estimate (one ``EstimatedTask``)."""
 
-    ok: bool = Field(description="True when every citation is traceable.")
-    unknown_ids: list[int] = Field(
-        default_factory=list,
-        description="Cited ids that were not in the retrieved set, deduplicated "
-        "and sorted. Empty when ``ok`` is True.",
+    module: str = Field(description="Owning module name, as the model emitted it.")
+    component: str = Field(description="Task name inside that module.")
+    status: LineStatus = Field(
+        description="'insufficient' when the line is ungrounded, 'dangling' when a "
+        "grounded line cites an id that was not retrieved, else 'grounded'."
     )
-    message: str = Field(description="Human-readable reason, safe to log.")
+    cited_chunk_ids: list[int] = Field(
+        default_factory=list,
+        description="Every id the line cites, in citation order (not sorted).",
+    )
+    dangling_chunk_ids: list[int] = Field(
+        default_factory=list,
+        description="The cited ids that were not retrieved, in citation order.",
+    )
 
 
-def _split_invalid(
-    estimate: GroundedEstimate, allowed_ids: set[int]
-) -> tuple[list[int], list[str]]:
-    """Split citations into (unknown integer ids, malformed raw values).
+class CitationReport(BaseModel):
+    """Per-line citation verdict for one estimate, safe to log and to return.
 
-    A ``chunk_id`` that is not a real integer cannot be traceable to a chunk, so
-    it is just as invalid as an id that was never retrieved. It is reported
-    separately because ``unknown_ids`` is typed ``list[int]`` and a malformed
-    value has no honest integer form.
+    The four line counters partition ``total_lines``, which is what makes the
+    report readable at a glance in the UI instead of a wall of ids.
     """
-    unknown: set[int] = set()
-    malformed: list[str] = []
 
-    for citation in getattr(estimate, "citations", None) or []:
-        raw = getattr(citation, "chunk_id", None)
-        # ``bool`` is an ``int`` subclass in Python; ``True`` is not a chunk id.
-        if isinstance(raw, bool) or not isinstance(raw, int):
-            malformed.append(repr(raw))
-            continue
-        if raw not in allowed_ids:
-            unknown.add(raw)
+    total_lines: int = Field(default=0, ge=0)
+    grounded_lines: int = Field(default=0, ge=0)
+    dangling_lines: int = Field(default=0, ge=0)
+    insufficient_lines: int = Field(default=0, ge=0)
+    verified_citations: int = Field(
+        default=0,
+        ge=0,
+        description="Every resolved citation *occurrence*, line-level plus "
+        "estimate-level. A duplicate citation counts twice.",
+    )
+    dangling_citations: list[int] = Field(
+        default_factory=list,
+        description="Sorted, de-duplicated union of the line-level and "
+        "estimate-level dangling ids. Empty when the estimate is clean.",
+    )
+    lines: list[LineCitation] = Field(default_factory=list)
 
-    return sorted(unknown), malformed
+    @property
+    def has_dangling(self) -> bool:
+        """True when any citation — line or estimate level — was invented.
+
+        Derived rather than stored: a stored flag could disagree with
+        ``dangling_citations`` after a partial edit, and the orchestrator's retry
+        decision must not be able to drift from the ids it names.
+        """
+        return bool(self.dangling_citations)
 
 
-def check_citations(estimate: GroundedEstimate, allowed_ids: set[int]) -> CitationCheck:
-    """Verify every citation points at a chunk that was retrieved.
+def _status_for(*, grounded: bool, line_dangling: list[int]) -> LineStatus:
+    """Classify one line: ungrounded beats dangling beats grounded."""
+    if not grounded:
+        return "insufficient"
+    if line_dangling:
+        return "dangling"
+    return "grounded"
+
+
+def verify_citations(
+    estimate: GroundedEstimate, retrieved_chunk_ids: set[int]
+) -> CitationReport:
+    """Compare an estimate with the chunk ids that actually reached the prompt.
 
     Args:
         estimate: The generated estimate.
-        allowed_ids: Ids actually present in the prompt context
+        retrieved_chunk_ids: Ids present in the prompt context
             (``context_assembler.sources_of(chunks)``).
 
     Returns:
-        A ``CitationCheck``; ``ok=False`` carries the offending ids so the
-        orchestrator can name them in the corrective retry.
+        A :class:`CitationReport` whose counters partition ``total_lines`` and
+        whose ``dangling_citations`` names every invented id, sorted. An empty
+        estimate yields an all-zero report.
     """
-    unknown, malformed = _split_invalid(estimate, allowed_ids)
+    lines: list[LineCitation] = []
+    grounded_lines = 0
+    dangling_lines = 0
+    insufficient_lines = 0
+    verified_citations = 0
+    dangling_ids: set[int] = set()
 
-    if malformed:
-        return CitationCheck(
-            ok=False,
-            unknown_ids=unknown,
-            message=(
-                "Citations carried non-integer chunk ids: " + ", ".join(malformed)
-            ),
-        )
-    if unknown:
-        return CitationCheck(
-            ok=False,
-            unknown_ids=unknown,
-            message=(
-                "Citations reference chunk ids that were not in the retrieved "
-                "context: " + ", ".join(str(chunk_id) for chunk_id in unknown)
-            ),
-        )
-    return CitationCheck(ok=True, unknown_ids=[], message="All citations are traceable.")
+    for module in estimate.modules:
+        for task in module.tasks:
+            cited = [source.chunk_id for source in task.sources]
+            line_dangling = [
+                chunk_id for chunk_id in cited if chunk_id not in retrieved_chunk_ids
+            ]
+            status = _status_for(grounded=task.grounded, line_dangling=line_dangling)
 
+            if status == "grounded":
+                grounded_lines += 1
+            elif status == "dangling":
+                dangling_lines += 1
+            else:
+                insufficient_lines += 1
 
-def strip_unknown(estimate: GroundedEstimate, allowed_ids: set[int]) -> GroundedEstimate:
-    """Drop untraceable citations without calling the model again.
+            # Occurrence-level accounting: an id cited twice by the same line was
+            # still resolved twice, and the count is what the log line reports.
+            verified_citations += sum(
+                1 for chunk_id in cited if chunk_id in retrieved_chunk_ids
+            )
+            dangling_ids.update(line_dangling)
 
-    Returns the same object when every citation is valid. Otherwise returns a
-    copy with the offending citations removed; when none remain, ``grounded`` is
-    set to ``False`` because no claim in the estimate is supported by evidence
-    any more. ``modules`` and ``total_hours`` are left untouched: this function
-    removes unsupported evidence, it does not silently re-estimate.
-    """
-    unknown, malformed = _split_invalid(estimate, allowed_ids)
-    if not unknown and not malformed:
-        return estimate
+            lines.append(
+                LineCitation(
+                    module=module.name,
+                    component=task.name,
+                    status=status,
+                    cited_chunk_ids=cited,
+                    dangling_chunk_ids=line_dangling,
+                )
+            )
 
-    kept = [
-        citation
-        for citation in estimate.citations
-        if isinstance(getattr(citation, "chunk_id", None), int)
-        and not isinstance(getattr(citation, "chunk_id", None), bool)
-        and citation.chunk_id in allowed_ids
-    ]
-    return estimate.model_copy(
-        update={"citations": kept, "grounded": bool(kept) and estimate.grounded}
+    for citation in estimate.citations:
+        if citation.chunk_id in retrieved_chunk_ids:
+            verified_citations += 1
+        else:
+            dangling_ids.add(citation.chunk_id)
+
+    return CitationReport(
+        total_lines=len(lines),
+        grounded_lines=grounded_lines,
+        dangling_lines=dangling_lines,
+        insufficient_lines=insufficient_lines,
+        verified_citations=verified_citations,
+        dangling_citations=sorted(dangling_ids),
+        lines=lines,
     )

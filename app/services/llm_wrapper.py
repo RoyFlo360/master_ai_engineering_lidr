@@ -20,6 +20,7 @@ Design notes
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Iterator
 from typing import Any, TypeVar
@@ -50,12 +51,27 @@ def _estimate_cost(model: str, tokens_in: int, tokens_out: int) -> float:
     base = _normalise_model_name(model)
     costs = MODEL_COSTS.get(base) or MODEL_COSTS.get(model)
     if costs is None:
+        # Providers echo back a *dated* id (``gpt-4o-mini-2024-07-18``) even when
+        # the request named the alias. Without this, every fallback call read
+        # $0.00 — spend that happened and was never reported.
+        costs = MODEL_COSTS.get(_undated(base))
+    if costs is None:
         # ponytail: an unknown model is priced at zero rather than guessed at. Known
         # ceiling: cost reads $0.00 for any model missing from MODEL_COSTS — the
         # upgrade path is adding the entry there.
         log.warning("model_not_in_cost_table", model=model)
         costs = {"input": 0.0, "output": 0.0}
     return round((tokens_in * costs["input"] + tokens_out * costs["output"]) / 1_000_000, 6)
+
+
+def _undated(model: str) -> str:
+    """Drop a trailing snapshot date: ``gpt-4o-mini-2024-07-18`` -> ``gpt-4o-mini``.
+
+    Handles both the ISO form and the compact ``-20251001`` form. A name that is
+    itself a table key is returned unchanged by the caller's lookup order, so
+    ``claude-haiku-4-5-20251001`` keeps resolving even though it is also dated.
+    """
+    return re.sub(r"-(?:\d{4}-\d{2}-\d{2}|\d{8})$", "", model)
 
 
 def _normalise_model_name(model: str) -> str:
@@ -127,19 +143,11 @@ class LLMWrapper:
             model_list=[
                 {
                     "model_name": "estimator",
-                    "litellm_params": {
-                        "model": primary_model,
-                        "api_key": deepseek_api_key,
-                        "timeout": timeout,
-                    },
+                    "litellm_params": self._deployment_params(primary_model),
                 },
                 {
                     "model_name": "estimator",
-                    "litellm_params": {
-                        "model": fallback_model,
-                        "api_key": anthropic_api_key,
-                        "timeout": timeout,
-                    },
+                    "litellm_params": self._deployment_params(fallback_model),
                 },
             ],
             fallbacks=[{"estimator": ["estimator"]}],
@@ -153,6 +161,29 @@ class LLMWrapper:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    def _deployment_params(self, model: str) -> dict[str, Any]:
+        """``litellm_params`` for one Router deployment: key **and** provider kwargs.
+
+        Provider-specific request options belong on the deployment, never on the
+        shared call kwargs. The Router reuses one kwargs dict when it retries the
+        fallback deployment, so a DeepSeek-only
+        ``extra_body={"thinking": {"type": "disabled"}}`` sent with the call made
+        the OpenAI fallback fail with ``Unrecognized request argument supplied:
+        thinking`` — the fallback was configured and dead at the same time.
+
+        The API key is resolved per model for the same reason: a claude key on an
+        OpenAI deployment is an auth error, not a fallback.
+        """
+        params: dict[str, Any] = {
+            "model": model,
+            "api_key": self._api_key_for(model),
+            "timeout": self.timeout,
+        }
+        params.update(
+            _thinking_off_extra_body(model=model, enable_thinking=self.enable_thinking)
+        )
+        return params
 
 
     def complete(
@@ -505,7 +536,11 @@ class LLMWrapper:
             "max_tokens": max_tokens,
         }
         target_model = model_override or self.primary_model
-        if thinking_budget is None:
+        # Only the DIRECT path (a caller naming a model, which bypasses the Router)
+        # carries the provider switch here. On the router path it lives on each
+        # deployment, so a fallback never inherits a DeepSeek-only request body
+        # (see `_deployment_params`).
+        if thinking_budget is None and model_override is not None:
             kwargs.update(
                 _thinking_off_extra_body(
                     model=target_model, enable_thinking=self.enable_thinking

@@ -13,6 +13,13 @@ its router should use — see ``errors.py``):
 * anything else -> **500** generic (never the exception text: this route is
   unauthenticated and provider messages can carry payload details)
 
+The ``from-transcript`` response carries ``citation_report`` — the per-line
+verdict computed by ``validation.verify_citations`` (grounded / dangling /
+insufficient counts plus the offending ids). It is part of
+:class:`EstimateFromTranscriptResponse` in ``schemas.py`` so the HTTP contract and
+the OpenAPI schema stay one definition; the ``/stages/*`` routes deliberately do
+not verify citations, because validation is a chain policy rather than a stage.
+
 The ``/stages/*`` routes exist so each step can be inspected by hand while
 debugging a chain run. They are stateless and reuse the same functions the chain
 calls — never a second implementation — and they are not a second public API.

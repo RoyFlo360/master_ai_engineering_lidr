@@ -19,6 +19,12 @@ Design notes
 * ``GroundedEstimate.citations`` is not decoration. ``validation.py`` checks that
   every cited ``chunk_id`` was actually in the retrieved set, and refuses an
   estimate that cites something it was never shown.
+* Session 11 makes every *line* an evidence claim. ``EstimatedTask`` carries its
+  own ``sources`` (``chunk_id``, ``document_id`` and the verbatim span it quotes)
+  plus a ``grounded`` flag, and the model validator rejects the four
+  inconsistent combinations. Referential integrity alone cannot catch a real
+  citation next to an invented number; a line that cannot be grounded must say
+  so and carry no hours at all.
 * ``grounded`` is the honesty flag. When nothing was retrieved (or everything was
   filtered out), the estimate is returned with ``grounded=False`` and
   ``citations=[]`` rather than silently answered from the model's memory.
@@ -28,7 +34,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.generation.rag.validation import CitationReport
 
 #: Bounds. Kept as module constants so tests and the router agree.
 MAX_TRANSCRIPT_CHARS = 50_000
@@ -39,6 +47,7 @@ MAX_MODULES = 20
 MAX_TASKS_PER_MODULE = 30
 MAX_NAME_CHARS = 200
 MAX_CITATION_CLAIM_CHARS = 500
+MAX_EVIDENCE_CHARS = 1000
 MAX_IDEMPOTENCY_KEY_CHARS = 128
 
 
@@ -103,9 +112,80 @@ class Citation(BaseModel):
     )
 
 
+class SourceReference(BaseModel):
+    """The evidence one estimate line rests on, quoted rather than paraphrased.
+
+    ``chunk_id`` and ``document_id`` are the two ids the ``<source>`` block
+    carries, so a reader can go from a line back to a concrete historical budget.
+    ``evidence`` is the span the model is quoting: verbatim, and capped, because
+    an unbounded quote is a second answer smuggled into the citation field.
+    """
+
+    chunk_id: int = Field(description="RetrievedChunk.chunk_id this line rests on.")
+    document_id: int = Field(
+        description="Parent document id, copied from the same <source> block."
+    )
+    evidence: str = Field(
+        min_length=1,
+        max_length=MAX_EVIDENCE_CHARS,
+        description="The verbatim span from the chunk that supports the line: "
+        "copied, never paraphrased.",
+    )
+
+
 class EstimatedTask(BaseModel):
+    """One line of the estimate, either evidenced or explicitly unsupported.
+
+    The four rules the validator enforces are the reason the fields are coupled:
+    ``grounded`` with no evidence is an unsupported claim wearing a badge,
+    ``grounded=False`` with evidence is contradictory, and ``grounded=False``
+    with hours is the exact failure this session exists to prevent — an invented
+    number next to no evidence.
+    """
+
     name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
-    estimated_hours: int = Field(ge=0, le=10_000)
+    estimated_hours: int | None = Field(
+        default=None,
+        ge=0,
+        le=10_000,
+        description="Hours for this line. None when the line is ungrounded: an "
+        "unsupported line reports what is missing, not a number.",
+    )
+    rationale: str | None = Field(
+        default=None,
+        description="Why the line is sized this way, or — when ungrounded — what "
+        "the retrieved evidence does not cover.",
+    )
+    grounded: bool = Field(
+        default=False,
+        description="True only when this line cites retrieved evidence. False "
+        "means the line is explicitly unsupported and carries no hours.",
+    )
+    sources: list[SourceReference] = Field(
+        default_factory=list,
+        description="The evidence this line rests on. Required when grounded, "
+        "forbidden otherwise.",
+    )
+
+    @model_validator(mode="after")
+    def _enforce_line_grounding(self) -> "EstimatedTask":
+        """Reject the three contradictory shapes before any caller sees them."""
+        if self.grounded and not self.sources:
+            raise ValueError(
+                "A grounded line must cite at least one source: grounded=True "
+                "requires a non-empty sources list."
+            )
+        if not self.grounded and self.sources:
+            raise ValueError(
+                "An ungrounded line must not cite sources: set grounded=True when "
+                "the line rests on retrieved evidence, or drop the sources."
+            )
+        if not self.grounded and self.estimated_hours is not None:
+            raise ValueError(
+                "An ungrounded line must not carry hours: an unsupported line has "
+                "estimated_hours=None and a rationale naming what is missing."
+            )
+        return self
 
 
 class EstimatedModule(BaseModel):
@@ -161,6 +241,11 @@ class EstimateFromTranscriptResponse(BaseModel):
     cached: bool = Field(description="True when replayed from the idempotency store.")
     validation_retries: int = Field(ge=0, le=1)
     pipeline_ms: int = Field(ge=0)
+    citation_report: CitationReport = Field(
+        description="Per-line citation verdict for this estimate: which lines are "
+        "grounded, which cite ids that were never retrieved, and which are "
+        "explicitly unsupported."
+    )
 
 
 class StageEnvelope(BaseModel):

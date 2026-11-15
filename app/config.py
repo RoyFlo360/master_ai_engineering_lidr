@@ -14,6 +14,15 @@ ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 # (PRIMARY_MODEL) cannot drift apart.
 DEEPSEEK_MODEL = "deepseek-flash"
 
+# The fallback deployment, shared with the Streamlit clients' sidebar so the label
+# they show cannot drift from what the API actually routes to. `gpt-4o-mini` is the
+# auxiliary model already used by the critic, the summarizer and the metadata
+# extractor, it is priced in `llm_wrapper.MODEL_COSTS`, and it routes to
+# OPENAI_API_KEY (see `_api_key_for`). It replaced `claude-haiku-4-5-20251001` on
+# 2026-11-15: the same provider family as the auxiliary calls, at a tenth of the
+# price per output token, and no ANTHROPIC_API_KEY required.
+DEFAULT_FALLBACK_MODEL = "gpt-4o-mini"
+
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables and .env file."""
@@ -29,7 +38,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "DEBUG"
     #session 3
     PRIMARY_MODEL: str = f"deepseek/{DEEPSEEK_MODEL}"
-    FALLBACK_MODEL: str = "claude-haiku-4-5-20251001"
+    FALLBACK_MODEL: str = DEFAULT_FALLBACK_MODEL
     LLM_TIMEOUT: int = 30
     LLM_RETRIES: int = 2
     # One source of truth for the output cap: the request may override it per call.
