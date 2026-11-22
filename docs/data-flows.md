@@ -1,9 +1,11 @@
 # Data flows
 
-The flows in this file share one process, and the six estimation flows overlap in
+The flows in this file share one process, and the estimation flows overlap in
 the prompt material. Confusing them is the most common source of wrong assumptions
 about caching and cost, so each section below names its entry point, steps, state,
-cost semantics and failure modes.
+cost semantics and failure modes. Flows 12–14 are Session 12: the hand-written
+agent, the semantic verification stage, and corpus expansion with the runtime
+toggles.
 
 | Flow | Endpoint | Prompt source | Caching | Ledger | Provider path |
 | --- | --- | --- | --- | --- | --- |
@@ -14,6 +16,9 @@ cost semantics and failure modes.
 | Actor-Critic-Boss | `POST /sessions/{id}/estimate-acb` | `estimation/v3/*.j2` + critic feedback | none | no | Instructor + LiteLLM, actor and critic |
 | Retrieval | `POST /v1/retrieval/search` | none | none | no | OpenAI embeddings + Postgres (vector and full-text) |
 | Grounded estimate | `POST /v1/estimate/from-transcript` | `rag_reformulation/v1/*.j2`, `rag_grounded_estimation/v1/*.j2` | in-process idempotency store | no | Instructor + LiteLLM, auxiliary model then primary |
+| Agentic estimate (S12) | `POST /v1/estimate/agent` | `agentic_estimation/v1/*.j2` | none | no | **raw OpenAI Responses API**, not LiteLLM/Instructor |
+| Semantic verify (S12) | `POST /v1/estimate/stages/verify` | none | none | no | `use_judge=false`: no call; `true`: one `LLMWrapper` call |
+| Corpus index + toggles (S12) | `/embeddings/index/*`, `/api/v1/config/retrieval` | none | none | no | embeddings on ingest; Redis for the toggle hash |
 
 ## 1. Legacy transcription — `POST /api/v1/estimate`
 
@@ -506,14 +511,116 @@ calls. Each returns `{stage, latency_ms, …}` plus its payload: the
 debugging surface, not a second API — `/stages/generate` deliberately does not
 validate citations.
 
+**Session 12 additions to this flow.** Two stages run that the list above does not
+name. Augmentation (`app/generation/rag/quality/augmentation.py`) compresses each chunk's content and
+edge-loads the order between retrieve and assemble; it preserves ids, so the
+citable set is unchanged. The semantic gate (`app/generation/rag/quality/hallucination.py`) runs after
+citation validation: a median numeric anchor over the cited chunks' hours plus one
+batched judge call, downgrading `confidence_pct` to 40 when a grounded line is
+degraded. Both are switchable at runtime (flow 14). `/stages/verify` exposes the
+gate alone; `/stages/assemble` gained `augment` / `compress` / `reorder` and returns
+`augmented`.
+
+## 12. Agentic estimate — `POST /v1/estimate/agent`
+
+**Entry.** `app/generation/agentic/router.py::estimate_agent`, body
+`{transcript 100–50,000, max_iterations 1–50 (10), top_k?, model?}` with unknown
+fields forbidden.
+
+**Steps.**
+
+1. The model check runs first: `model` (or `AGENT_MODEL`) must be in
+   `ALLOWED_AGENT_MODELS`, otherwise 422 — cheaper than billing an unexpected model.
+2. `get_async_openai_client()`; `None` → **503** (the agent needs OpenAI's Responses
+   API specifically).
+3. `render_agent_prompt()` renders `agentic_estimation/v1/{system,final_instruction}.j2`.
+4. `run_estimation_agent` loops: `responses.create` with the three flat tool
+   schemas; scan `output` for `function_call`; dispatch each through
+   `dispatch_tool`; return one `function_call_output` per call carrying the same
+   `call_id`; chain with `previous_response_id`. Stop on a turn with no tool call,
+   or at `max_iterations`.
+5. The **evidence gate** runs before the final parse. If no `search_budgets` call
+   returned a single historical item — the usual shape of an out-of-domain
+   transcript, where the model answers without calling any tool — the run stops
+   with `stopped_reason=out_of_scope`, `estimate=null` and a `message` saying why.
+   The parse is skipped on purpose: it is the only step that could turn an invented
+   answer into a structured table (gotcha 98).
+6. Otherwise one terminal `responses.parse(text_format=AgentEstimate)`.
+7. The route prices `usage` through `_estimate_cost(model, …)` and returns
+   `{estimate, trace, iterations, stopped_reason, usage, message}`.
+
+**State.** None. No idempotency store, no session, no ledger row: a replay costs
+money again, and `GET /api/v1/usage` never sees agent spend (gotcha 91).
+
+**Tools.** `search_budgets` calls `retrieval.pipeline.retrieve(query=…)` and
+post-filters on `sector` / `project_year`; when a filter matches nothing but the
+search had hits, the hits are returned marked `filters_ignored` rather than
+silently dropped. `calculate_estimate` takes the median of each component's
+reference hours × 1.15; a component with no references costs 0 and is flagged.
+`validate_estimate` flags unbudgeted components, hours outside
+`[min×0.5, max×2.0]`, a non-positive total, a total that disagrees with the sum by
+more than 0.5 h, and a total above 20 000 h.
+
+**Failure modes.**
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 422 | FastAPI's `detail` | A bound, an unknown field, or a model outside the allow-list |
+| 503 | `"The agent needs an OpenAI API key for the Responses API."` | No `OPENAI_API_KEY` |
+| 502 | `"The agent run failed upstream."` | Any provider exception; the text stays in the log |
+| 200 | `{estimate: null, stopped_reason: "out_of_scope", message}` | Nothing retrievable backed the request — a refusal, not an error |
+
+A tool error is not a failure: it becomes the step's observation and the loop
+continues, which is how the model self-corrects — the live run shows it re-searching
+a component that `validate_estimate` flagged as unbudgeted.
+
+## 13. Semantic verification — `POST /v1/estimate/stages/verify`
+
+**Entry.** `estimate_router.stage_verify`, body `{estimate, kept_chunks[],
+use_judge}`. `kept_chunks` arrives as JSON objects and is validated into
+`RetrievedChunk` before use (gotcha 97).
+
+**Steps.** For every line: `grounded == false` → `insufficient`. Otherwise the
+anchor is the median of the cited chunks' recorded hours; a deviation above
+`HALLUCINATION_NUMERIC_TOLERANCE` (0.5) → `degraded`. With `use_judge=true`, one
+batched `LLMWrapper.complete_structured(response_model=JudgeVerdicts)` call asks the
+judge about every surviving line; `entailed=false`, or a missing verdict, degrades
+it. An unavailable judge degrades nothing (gotcha 92).
+
+**State and cost.** Stateless. With `use_judge=false` it is free; with the judge it
+is one billed call per request regardless of line count.
+
+**Failure.** 502 `"Hallucination gate failed."`
+
+## 14. Corpus expansion and runtime toggles — `/embeddings/index/*`, `/api/v1/config/retrieval`
+
+**Corpus expansion.** `POST /embeddings/index/runs` takes 1–200 `Budget` documents,
+creates a job row, and returns **202**; the `BackgroundTask` ingests each document
+through `RagIngestService` one at a time, so the per-document transaction and the
+duplicate-`source_path` guard both hold. `GET /jobs/{id}` polls progress; a
+background failure lands in the job row's `error_message`, not in the response,
+because the caller already had its 202. `GET /stats` reports one `budget`
+collection (documents, chunks, `hnsw_indexed`).
+
+**Runtime toggles.** `GET /api/v1/config/retrieval` returns the effective value of
+`hallucination_gate_enabled`, `augmentation_enabled`, `augmentation_compress`,
+`augmentation_reorder`, `synthesis_enabled` (declared, inert) and
+`hallucination_numeric_tolerance`. `PUT` writes a Redis hash and returns the new
+effective values; an unknown key or an out-of-range number is **422**. A Redis read
+failure degrades to `Settings` — the API still answers (gotcha 94). The Streamlit
+RAG tab renders these as a checkbox panel.
+
 ## Planned flows
 
-Retrieval now has a consumer: flow 11 is the arrow from the corpus to an estimate
-that this section used to say was missing. What remains out of scope, all by the
-Session-10 brief: metadata filters (`EstimationQuery.sector`, `technologies` and
-`project_year` are extracted and unused), query expansion, and multi-index
-routing. A Redis-backed idempotency store is the deferred operational item — the
-current store does not survive a restart.
+Retrieval now has three consumers: flow 11 (the grounded chain), flow 12 (the
+agent, which calls the same `retrieve()` rather than duplicating it) and flow 13
+(the semantic gate, which reads the same chunks). What remains out of scope, all
+by an earlier brief: metadata filters (`EstimationQuery.sector`, `technologies` and
+`project_year` are extracted and unused by the chain), query expansion, multi-index
+routing, and contradiction synthesis (`HourRange`), which is deferred to a
+`session_12_live` plan — see `AGENTS.md` gotcha 89. A Redis-backed idempotency
+store is the deferred operational item: the current store does not survive a
+restart.
 
 Flow 10 stays an inspection primitive: it returns chunks, scores and provenance
 and stops, which is what its consumers (`scripts/query_examples.py`,

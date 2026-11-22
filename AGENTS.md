@@ -53,9 +53,14 @@ app/prompts/loader.py          Jinja2 loader; prompts live at <use_case>/<versio
 app/embedding_pipeline/        the CORPUS half of RAG: schemas, chunker, chunking/ (Chunker ABC + 8 strategies), analysis/ (cosine, comparator), embedder, ingest_service, retriever, router, store/ (pgvector ORM + repository), SANITY_CHECK.md, COMPARISON_REPORT.md
 app/generation/rag/retrieval/  the QUERY half of RAG (Session 10): schemas (RetrievedChunk/RetrievalResult/RetrievalRequest), errors, fusion (RRF), pipeline (the four vector/hybrid x rerank configurations), reranker (cross-encoder), verify_reranker (pre-flight gate), router (/v1/retrieval/search), README.md (the boundary note)
 app/generation/rag/            the ESTIMATION chain (Session 10 T0B + Session 11), mounted at /v1/estimate: schemas (EstimationQuery, Citation, SourceReference, EstimatedTask with grounded/sources, GroundedEstimate, request/response), errors (each class carries its HTTP status), observability (per-stage timer), query_reformulator (transcript -> EstimationQuery, non-fatal fallback), context_assembler (pure: <source> blocks with document_id + included_chunks), estimator (the one grounded generation turn), validation (verify_citations -> CitationReport: grounded/dangling/insufficient), idempotency (in-process, 256 entries, FIFO), orchestrator (estimate_from_transcript = the chain order), estimate_router (/v1/estimate/from-transcript + four /stages/*)
+app/generation/rag/quality/    Session 12 quality stages: augmentation (compress + edge-load, id-preserving, runs before assembly) and hallucination (median numeric anchor + ONE batched judge call per estimate -> HallucinationReport)
+app/generation/agentic/        Session 12 hand-written agent: agent_schemas (AgentStep/AgentTrace/AgentEstimate/AgentRunResult), agent_tools (three flat strict schemas + search_budgets wrapping retrieve()), agent_loop (manual Responses loop, evidence gate), router (/v1/estimate/agent)
 app/ingestion/                 Session 7 (extension) data ingestion: catalog, parsers, cleaning, pii, orchestrator, architecture
 app/persistence/               Session 7 (extension) SQLAlchemy models + repositories (jobs, pseudonym mappings)
 app/routers/ingestion.py       POST /api/v1/ingestion/runs + GET /api/v1/ingestion/jobs/{id}
+app/routers/corpus_index.py    Session 12: POST /embeddings/index/runs + GET /embeddings/index/jobs/{id} + GET /embeddings/index/stats
+app/routers/runtime_config_router.py  Session 12: GET/PUT /api/v1/config/retrieval
+app/runtime_config.py          Session 12 runtime toggles (Redis hash, Settings fallback; never raises)
 app/schemas/ingestion.py       ingestion HTTP request/response shapes
 scripts/compare.py             cosine similarity CLI for the embedding sanity check
 scripts/compare_chunkers.py    chunking-strategy comparison CLI (writes COMPARISON_REPORT.md)
@@ -65,6 +70,7 @@ scripts/eval_generation_s11.py  RAGAS collector: five golden queries through the
 scripts/score_ragas_s11.py      RAGAS scorer (host only, `uv run --extra ragas`): four metrics + the markdown table
 evals/golden_generation_s11.json  five queries with transcripts and corpus-derived ground_truth (Session 11)
 streamlit_rag_tab.py           the grounded-RAG tab body: pure row builders + render_rag_tab, mounted by the loader
+streamlit_agent_tab.py         the agentic-estimate tab body: pure row builders, describe_api_error (422/503/502 -> sentences), render_agent_tab; renders the refusal message for stopped_reason=out_of_scope
 examples/transcripts/          Session-9 probe transcripts (01_clear, 02_ambiguous, 03_hard) + TEMPLATE.md
 examples/trace_s09.py          Session-9 trace client: embed a transcript, POST /v1/retrieval/search, print the raw response
 arquitectura-actual.md         Session-9 diagnostic deliverable (4 sections + appendix)
@@ -84,12 +90,12 @@ app/prompts/rag_reformulation/v1/  system.j2, user.j2 (transcript -> English sea
 app/prompts/rag_grounded_estimation/v1/  system.j2, user.j2 (<sources> + <project_brief>; optional <validation_feedback> on the retry)
 streamlit_app.py               streaming client (SSE) for /estimate/stream
 streamlit_app_estimation_api.py  JSON client for /estimate
-streamlit_app_loader.py        three-tab client: typed /new-estimate + conversational /sessions + grounded RAG /v1/estimate/from-transcript (body in streamlit_rag_tab.py) — the one compose runs
+streamlit_app_loader.py        four-tab client: typed /new-estimate + conversational /sessions + grounded RAG /v1/estimate/from-transcript (body in streamlit_rag_tab.py) + agentic estimate /v1/estimate/agent (body in streamlit_agent_tab.py) — the one compose runs
 evals/                         golden-set harness: dataset.py, metrics.py, run.py (CLI), golden_dataset.json (16 cases)
 evals/stress/                  Session-6 stress harness: scenarios.py, metrics.py, run.py, analyze.py, fixtures/build_pdfs.py, REPORT.md
-tests/                         hermetic pytest suite (989 passing today + 24 opt-in Postgres tests, no network, no .env); conftest.py + factories.py hold the fakes
-specs/                         spec-driven decisions, numbered 001–019; README.md explains the convention. 012–019 Implemented; 013's runtime model config still deferred
-MISSING-session{6..10}.md      gap analyses vs. the reference `ai-engineering/estimator` project, one per session (in docs/instrucctions-missing/)
+tests/                         hermetic pytest suite (1210 passing today + 24 opt-in Postgres tests, no network, no .env); conftest.py + factories.py hold the fakes
+specs/                         spec-driven decisions, numbered 001–023; README.md explains the convention. 020–023 are the Session 12 specs (Implemented)
+MISSING-session{6..12}.md      gap analyses vs. the reference `ai-engineering/estimator` project, one per session (in docs/instrucctions-missing/)
 Dockerfile                     python:3.14-slim; uv sync --frozen --no-install-project; one image serves both api and streamlit
 docker-compose.yml             redis-stack:7.4.0-v0 + api + streamlit; repo bind-mounted at /srv/app
 .streamlit/config.toml         Streamlit runOnSave (Streamlit reads only .streamlit/, never a root config.toml)
@@ -126,16 +132,20 @@ bare `list` precisely so the generation schemas do not import the retrieval ones
 | Conversational | `POST /sessions/{id}/estimate` | `render_conversational_prompt(...)` → `app/prompts/estimation/v3/*.j2`; metadata via `app/sessions/heuristics.py` (LLM `metadata_extraction/v1/` only as fallback) | `LLMWrapper.complete_structured_chat()` (Instructor, no cache) |
 | Conversational ACB | `POST /sessions/{id}/estimate-acb` | the same v3 prompt, re-rendered with `<critic_feedback>` on each Boss iteration | `LLMWrapper.complete_structured_chat()` for both actor and critic (`app/services/boss.py`) |
 | Grounded estimate | `POST /v1/estimate/from-transcript` | `rag_reformulation/v1/*.j2` (transcript → query), then `rag_grounded_estimation/v1/*.j2` (query + `<sources>` → estimate with per-line `sources`) | `LLMWrapper.complete_structured()` twice — reformulate, generate — and a third time only when the citation retry fires; no cache |
+| Agentic estimate (S12) | `POST /v1/estimate/agent` | `agentic_estimation/v1/{system,final_instruction}.j2` via `render_agent_prompt()` | **raw OpenAI Responses API**, not `LLMWrapper` (the deliberate exception, gotcha 91): `responses.create` per turn, then one terminal `responses.parse(text_format=AgentEstimate)` — **skipped** when a run retrieved no budget at all (gotcha 98); no cache, no fallback |
 
 The typed and conversational flows use prompt **versioning**; the version is a
 string at the call site (`PROMPT_VERSION = "v1"` in `app/routers/estimations.py`,
 `conversational_prompt_version = "v3"` in `EstimationService`), so switching
 templates is a string change, not a refactor (add `v3/` beside `v2/`).
 
-`docker-compose.yml` runs `streamlit_app_loader.py`, a three-tab client: **Typed
-estimation** (`/new-estimate`), **Conversational session** (`/sessions`) and
+`docker-compose.yml` runs `streamlit_app_loader.py`, a four-tab client: **Typed
+estimation** (`/new-estimate`), **Conversational session** (`/sessions`),
 **Grounded RAG (line citations)** (`/v1/estimate/from-transcript`, rendered by
-`streamlit_rag_tab.py`). The other clients are run by hand.
+`streamlit_rag_tab.py`) and **Agentic estimate (manual loop)**
+(`/v1/estimate/agent`, rendered by `streamlit_agent_tab.py`; it renders the `STEP N`
+trace and the token/cost line). The RAG tab also carries the Session-12 runtime
+toggle panel (`GET/PUT /api/v1/config/retrieval`). The other clients are run by hand.
 
 **Retrieval is no longer a dead end.** The grounded-estimate flow consumes it:
 `orchestrator.estimate_from_transcript` calls `retrieval.pipeline.retrieve` and
@@ -158,12 +168,18 @@ reranking showed no precision gain (see gotchas 73–80 before changing anything
 - `GET /sessions/{session_id}` — session metadata + history length + `anchors_count`, `summary_chars`, `last_resolved_tier`, `last_tier_rule`, and the memory itself (`summary` text + `anchor_texts`)
 - `POST /embeddings/ingest` — one document per request: `{source_path, document_type, content: <Budget>, pseudonymize?: bool}` → `{document_id, chunks_created, embedding_dimension, ingestion_time_ms, entities_pseudonymized}`. `pseudonymize` (default `false`, strict boolean) rewrites each chunk's text through the PII pseudonymizer before embedding; `503` if it is set and no pseudonymizer is wired. Persists the document and its chunks in one transaction. Duplicate `source_path` → **409** with a top-level `{"detail": "Document already ingested", "document_id": N}`. 422 on validation, 500 generic when there is no OpenAI key, `DATABASE_URL` is not Postgres, or `EMBEDDING_MODEL` is not the 1536-dim model. **Prefix**: `/embeddings`, not `/api/v1`
 - `POST /embeddings/compare` — `{budgets, queries, strategies, top_k}` → `{stats_per_strategy, queries_per_strategy}`. Runs the eight chunkers over the same corpus and returns token stats plus top-k cosine per query. **Persists nothing.** 400 unknown strategy, 500 when a strategy's provider key is missing, 422 on the body. The three paid strategies (`semantic`, `propositional`, `contextual_retrieval`) bill during *ingestion*
-- `POST /v1/retrieval/search` — `{query 1–20,000, top_k 1–50 (10), recall_k 1–200 (50), search_mode "vector"|"hybrid", rerank bool, rrf_k 1–200, distance_threshold 0–2}` → `{chunks[{chunk_id, document_id, budget_id, component_id, chunk_type, content, sector, project_year, distance, rank, source}], search_mode, rerank, candidates_evaluated, search_time_ms, low_confidence}`. The four configurations are vector/hybrid × rerank on/off; defaults come from `RETRIEVAL_SEARCH_MODE`/`RERANKER_ENABLED`. `distance` is **null** for lexical-only hits (`source: "lexical"`), never a sentinel. **502** `"Reranking service is unavailable. Please retry later."` when a requested rerank fails — fail-closed, never a silent fallback to recall order. 500 when the embedder/store is unwired, 422 on bounds. No auth. **Prefix**: unversioned retrieval surface; `/search` was retired here in Session 10
+- `POST /v1/retrieval/search` — `{query 1–20,000, top_k 1–50 (10), recall_k 1–200 (50), search_mode "vector"|"hybrid", rerank bool, rrf_k 1–200, distance_threshold 0–2}` → `{chunks[{chunk_id, document_id, budget_id, component_id, chunk_type, content, sector, project_year, estimated_hours, distance, rank, source}], search_mode, rerank, candidates_evaluated, search_time_ms, low_confidence}`. `estimated_hours` is `null` when the chunk recorded none (Session 12, gotcha 90). The four configurations are vector/hybrid × rerank on/off; defaults come from `RETRIEVAL_SEARCH_MODE`/`RERANKER_ENABLED`. `distance` is **null** for lexical-only hits (`source: "lexical"`), never a sentinel. **502** `"Reranking service is unavailable. Please retry later."` when a requested rerank fails — fail-closed, never a silent fallback to recall order. 500 when the embedder/store is unwired, 422 on bounds. No auth. **Prefix**: unversioned retrieval surface; `/search` was retired here in Session 10
 - `POST /v1/estimate/from-transcript` — `{transcript 100–50,000, idempotency_key? (≤128), top_k 1–50 (default 5), rerank bool|null, search_mode "vector"|"hybrid"|null}` → `{estimate, query, chunks, retrieved, cached, validation_retries (0 or 1), pipeline_ms, citation_report}`. Chain: idempotency lookup → reformulate → retrieve (with `RETRIEVAL_DISTANCE_THRESHOLD`) → assemble → generate → `verify_citations` (one corrective retry naming the dangling ids) → store. **502** for `ReformulationError`, `GenerationError` and `CitationValidationError`, each with its own `public_message`; **422** for `ContextAssemblyError`; **500** generic with no exception text — including an unwired embedder or store, because `RetrievalUnavailable` is not a `ChainError`. Nothing above the distance floor → **200** with `grounded=false`, `citations=[]`, `confidence_pct=0`, an all-zero `citation_report` and no generation call. A keyed replay → **200** with `cached=true` and the stored `pipeline_ms`. No auth
 - `POST /v1/estimate/stages/reformulate` — `{transcript}` → `{stage, latency_ms, query}`; **502** only for a transcript that is blank after cleaning
 - `POST /v1/estimate/stages/retrieve` — exactly one of `{query 1–20,000}` or `{estimation_query}`, plus `top_k 1–50`, `search_mode`, `rerank`, `rrf_k 1–1,000`, `distance_threshold 0–2` → `{stage, latency_ms, result, chunks}`; **502** when a requested rerank fails, **500** when retrieval is unwired
 - `POST /v1/estimate/stages/assemble` — `{chunks[≥1], max_tokens (default 3,000)}` → `{stage, latency_ms, context, sources}`; **422** `ContextAssemblyError`
 - `POST /v1/estimate/stages/generate` — `{query, context (≤200,000), source_ids[], model_override}` → `{stage, latency_ms, estimate}`; **502** on a provider failure. Deliberately does **not** validate citations
+- `POST /v1/estimate/stages/verify` — Session 12. `{estimate, kept_chunks[], use_judge}` → `HallucinationReport{total_lines, grounded_lines, degraded_lines, insufficient_lines, lines[]}`; **502** on a judge failure. `use_judge=false` runs only the free deterministic anchor. Where `/generate` returns referential grounding, this returns semantic grounding
+- `POST /v1/estimate/agent` — Session 12. `{transcript 100–50,000, max_iterations 1–50 (10), top_k?, model?}` → `{estimate, trace, iterations, stopped_reason, usage, message}`; **422** on a bad field or a model outside the allow-list, **503** without `OPENAI_API_KEY`, **502** on a provider failure (generic body). An estimate is only produced when at least one `search_budgets` call returned a historical item; otherwise `estimate` is `null`, `stopped_reason` is `out_of_scope` and `message` states why and what to resend — a **200**, not an error (gotcha 98). The agent drives the raw Responses API; the route prices `usage` through `MODEL_COSTS`. `top_k` is accepted but **not** threaded into `search_budgets`, which uses `AGENT_SEARCH_TOP_K`
+- `POST /embeddings/index/runs` — Session 12. `{documents[1–200], document_type, chunk_type}` → **202** `{job_id, documents_total, status}`; **500** without the ingest service, **422** over 200 documents
+- `GET /embeddings/index/jobs/{job_id}` — run status + documents processed; **404** if unknown
+- `GET /embeddings/index/stats` — `{collections[{collection, documents, chunks, hnsw_indexed}], total_chunks}` (one `budget` collection); **500** when the store is unwired
+- `GET /api/v1/config/retrieval` / `PUT` — Session 12 runtime toggles (Redis-backed, `Settings` fallback); **422** on an unknown key or an out-of-range number
 - `POST /api/v1/ingestion/runs` — `{source_name}` → **202** `{job_id, source_name, status}`; unknown source → 404, `review`/`exclude` source → 400
 - `GET /api/v1/ingestion/jobs/{job_id}` — job status, document count, error, timestamps; 404 if unknown
 - `GET /health`, `GET /docs`, `GET /redoc`
@@ -186,6 +202,14 @@ docker compose up -d                      # redis + api + streamlit
 docker compose exec api pytest -q         # same suite, container's Python
 docker compose logs -f api                # structlog output
 docker compose restart api
+
+# Session 12 — the agent (real OpenAI calls; needs OPENAI_API_KEY, Postgres + corpus)
+docker compose exec api uv run python scripts/run_agent_s12.py \
+    exercises/session-12/sample_transcript_complex.txt --model gpt-5-mini --effort medium \
+    --out exercises/session-12/example_trace_complex.txt
+
+# Mutation gate (native Windows cannot run mutmut — gotcha 79)
+docker compose exec api sh -c "cd /srv/app && rm -rf mutants && uv run mutmut run"
 ```
 
 A `.env` with at least one provider key is mandatory — `Settings` raises otherwise.
@@ -586,7 +610,7 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
 73. **The full-text config must match the generated column, and it is not a
     setting.** `FTS_REGCONFIG = "english"` lives in
     `app/embedding_pipeline/store/repository.py` and the same literal is frozen in
-    migration `0004_rag_fts`. If they diverge, Postgres still returns rows � with
+    migration `0004_rag_fts`. If they diverge, Postgres still returns rows — with
     the GIN index unused and the matching silently wrong. Making it a `Settings`
     field was tried and rejected for exactly this reason: an `.env` value could
     drift from a stored column. `tests/test_fts_regconfig.py` parses the migration
@@ -597,7 +621,7 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
     would add seconds and a 120 MB download to the suite. Two tests enforce it,
     including a subprocess check on `sys.modules`. Inject a fake reranker into
     `retrieve(..., reranker=...)` instead.
-75. **`RetrievedChunk.distance` is `None` for lexical-only hits � never a sentinel.**
+75. **`RetrievedChunk.distance` is `None` for lexical-only hits — never a sentinel.**
     The reference implementation used `1.0` as a "no distance" marker, which made two
     different meanings share one field. Ours keeps them apart: `distance is None` plus
     `source == "lexical"`. Do not "normalise" it to a float; code that sorts on
@@ -607,14 +631,14 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
     `502 {"detail": "Reranking service is unavailable. Please retry later."}`. Falling
     back to recall order with a 200 was considered and rejected: the caller asked for
     a configuration, and returning an un-reranked list would report a configuration
-    that never ran � a false positive the evaluation harness would record as config C
+    that never ran — a false positive the evaluation harness would record as config C
     or D. `rerank=false` paths are unaffected by a broken reranker; a test asserts
     that.
 77. **The Postgres test fixtures delete only rows they own.** Both
     `tests/test_retrieval_postgres.py` and `tests/test_rag_postgres.py` used to
     `DELETE FROM chunks` on setup and teardown. `TEST_DATABASE_URL` is commonly
     pointed at the compose database, so running `-m postgres` silently wiped the
-    ingested corpus � observed once during Session 10 and re-ingested. Cleanup is now
+    ingested corpus — observed once during Session 10 and re-ingested. Cleanup is now
     scoped by `source_path` prefix (`s10::lexical::`). Any new destructive fixture
     must do the same.
 78. **RAG is two packages and the import edge is one-way.** The corpus half
@@ -705,3 +729,84 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
     and the thinking switch when that deployment needs it); `_build_call_kwargs`
     only adds it on the direct `model_override` path, which bypasses the Router.
     Adding a provider-specific knob: put it on the deployment.
+89. **Contradiction synthesis is deliberately NOT built (`session_11_live` parity gap
+    we accepted).** `quality/synthesis.py` (`HourRange` from the dispersion of
+    neighbour hours) and the `task_hours` consensus it feeds are absent here, and so
+    is the 20k-line `data/task_corpus.json` (`historical_task` chunks) they search.
+    The Session-12 agent does not need them: its tools are `search_budgets`,
+    `calculate_estimate` and `validate_estimate`, none of which reads a range. **The
+    reference's `session_12_live` DOES need them** — its phase-2 `/hours` imports
+    `task_hours.estimate_all`, which imports `quality.synthesis.synthesize_range`.
+    So when that branch is planned, port `task_corpus` + `task_hours` + synthesis
+    **first**: it is the most time-consuming item in it, and every later phase
+    depends on its chunk type and corpus. Do not half-port it — a `HourRange` type
+    with no neighbour consensus is dead code that looks finished.
+90. **`RetrievedChunk.estimated_hours` is a public field now.** Session 12 added it,
+    populated from the chunk's JSONB `metadata["estimated_hours"]`, so
+    `POST /v1/retrieval/search` chunk objects carry it. A row with no key, or a
+    non-numeric value, is `None` — never `0.0`, which is a real figure. It feeds the
+    semantic gate's numeric anchor and the agent's `search_budgets`.
+91. **The agent bypasses `LLMWrapper` on purpose, and that has three costs.** The
+    manual Responses loop (`app/generation/agentic/agent_loop.py`) is the one
+    deliberate exception; a maintainability test pins that it imports no wrapper.
+    Consequences: (a) no LiteLLM fallback, so a provider outage is a hard 502; (b) the
+    run records nothing in the usage ledger, so `GET /api/v1/usage` never sees agent
+    spend — the route prices `response.usage` through `MODEL_COSTS` into the response
+    instead; (c) `gpt-5-mini` had to be added to `MODEL_COSTS` (`0.25`/`2.00` per
+    1M), or every run would report `$0.00` (gotcha 6). `gpt-5` was added later
+    (`1.25`/`10.00`) for the same reason — it is in `ALLOWED_AGENT_MODELS`, and a model
+    the route accepts but the table omits under-reports real spend.
+    `tests/test_llm_wrapper.py::test_every_agent_allow_list_model_is_priced` now pins
+    the pairing, so adding a model to the allow-list without a rate fails the suite.
+92. **The semantic gate grades entailment; `verify_citations` grades referential
+    integrity.** The gate proves the number is *supported* by the cited chunk, via a
+    deterministic median anchor plus ONE batched judge call per estimate (never per
+    line — a performance test pins it). A degraded line drops `confidence_pct` to 40.
+    An **unavailable judge never degrades a line**: `_judge` returns `None` on failure
+    and the veto is skipped.
+93. **Augmentation runs before assembly and preserves ids.** `quality/augmentation`
+    compresses content and edge-loads the order. It must never change `chunk_id`,
+    `document_id`, `distance` or `source`, or the citation machinery breaks. It runs
+    before `assemble`/`sources_of` so the one inclusion decision still governs all
+    three consumers.
+94. **The runtime toggles degrade to `Settings`, never raise.** `app/runtime_config`
+    reads a Redis hash and falls back to `Settings` on any read failure.
+    `synthesis_enabled` is declared and **inert** — gotcha 89 says why.
+95. **Every toggle key needs a `Settings` field of the same name, upper-cased.**
+    `_settings_default` returns `None` for a key with no field, and `bool(None)` is
+    `False` — so a toggle silently reads off while the code consuming the setting
+    runs with its own default. `AUGMENTATION_ENABLED` / `AUGMENTATION_COMPRESS` /
+    `AUGMENTATION_REORDER` / `SYNTHESIS_ENABLED` were added for exactly this reason
+    after the live UI showed every checkbox unchecked. `test_runtime_config_wiring.py`
+    pins the pairing structurally.
+96. **`mutmut` 3.8.1 mis-classifies mutants in this repo, so its rate is a floor,
+    not the truth.** Five survivors sampled by hand (2026-11-21) all failed the
+    suite when applied manually: a `reasoning={"EFFORT":…}` key rename, an
+    `enumerate(None)`, a `<=`→`<` bound inversion, a `not x`→`x` logic inversion,
+    and a `getattr(line, None, …)`. The tool appears to treat a mutant that errors
+    (pytest exit 2) as not-killed. **Verify a survivor by applying its diff before
+    calling it a coverage gap**, and put `rm -rf mutants` before any re-run — results
+    are cached per mutant hash. Also load-bearing: every file the mutants need must
+    be in `pytest_add_cli_args_test_selection`, or its mutants read as survivors
+    because no selected test imports the module.
+97. **`POST /v1/estimate/stages/verify` takes `kept_chunks` as JSON objects.**
+    `VerifyRequest.kept_chunks` is typed `list` to avoid importing the retrieval
+    schema into the generation schemas; the route validates each entry into a
+    `RetrievedChunk` before the gate. Without that coercion the gate raises
+    `AttributeError` on `chunk.chunk_id` and the route answers 502.
+98. **The agent refuses an estimate it cannot ground, and the refusal is a 200.**
+    `run_estimation_agent` counts how many `search_budgets` calls returned at least
+    one historical item. A run that ends with **zero** evidence stops with
+    `stopped_reason="out_of_scope"`, returns `estimate=None` and **skips the final
+    parse** — so an invented answer is never laundered into a structured table. This
+    exists because a wooden-house transcript (`"Una casa de madera de 3 pisos…"`)
+    produced 5,929 h of construction work with an empty trace: the model answered
+    without calling a tool, and the loop treated "no tool calls" as success. The
+    route keeps the RAG chain's convention (`grounded=false` is also a 200) and puts
+    the explanation in `message`; the UI renders it with `st.error`. Two limits to
+    state plainly: (a) the gate is **evidence-based, not a domain classifier** — an
+    out-of-scope request phrased so that it matches a budget chunk can still earn an
+    estimate, and the `system.j2` scope paragraph is the only defence there; (b) the
+    message has two variants, "no search ran" (scope) and "searches found nothing"
+    (corpus gap), because the second is fixed by ingesting budgets, not by rewriting
+    the transcript.

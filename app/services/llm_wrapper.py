@@ -43,6 +43,13 @@ MODEL_COSTS: dict[str, dict[str, float]] = {
     "claude-haiku-4-5": {"input": 1.00, "output": 5.00},
     "claude-haiku-4-5-20251001": {"input": 1.00, "output": 5.00},
     "claude-sonnet-4-5": {"input": 3.00, "output": 15.00},
+    # Session 12 (hand-written agent). Standard API pricing per 1M tokens, the same
+    # units every entry above uses (the formula divides by 1_000_000).
+    "gpt-5-mini": {"input": 0.25, "output": 2.00},
+    # ``gpt-5`` is in the agent route's allow-list, so it must be priced here too:
+    # a model the route accepts but this table omits reports $0.00 for real spend
+    # (gotcha 6's ceiling). Rates supplied by the operator 2026-11-22.
+    "gpt-5": {"input": 1.25, "output": 10.00},
 }
 
 T = TypeVar("T", bound=BaseModel)

@@ -17,9 +17,9 @@ lockfile; `uv lock --check` reports whether it still matches the project file.
 | `python-dotenv` | `>=1.2.3` | Reads the root `.env` file for `Settings` | `.env` values are ignored |
 | `litellm` | `>=1.83.0,<1.107` | `Router` with primary/fallback deployments; provider-agnostic completion | `LLMWrapper.complete`, `complete_stream` and every Instructor call fail |
 | `instructor` | unpinned | Structured output: validates the model against a Pydantic schema and re-prompts | Typed/conversational/ACB flows cannot produce `EstimationResult`, `CriticFeedback` or `ProjectMetadata` |
-| `openai` | `>=1.0.0,<3.13` | SDK used directly by the legacy flow, the moderation client and LiteLLM's OpenAI-compatible calls | `/api/v1/estimate` fails; moderation and the semantic cache vectorizer are unavailable |
+| `openai` | `>=1.0.0,<3.13` | SDK used directly by the legacy flow, the moderation client, LiteLLM's OpenAI-compatible calls, and — Session 12 — the agent's raw **Responses API** loop (`AsyncOpenAI.responses.create`/`.parse`) | `/api/v1/estimate` fails; moderation and the semantic cache vectorizer are unavailable; `POST /v1/estimate/agent` answers **503** |ntic cache vectorizer are unavailable |
 | `jinja2` | `>=3.1.6` | Renders the versioned prompt templates | `app/prompts/loader.py` fails; all prompt-rendered flows fail |
-| `redis` | `>=8.1.0` | Exact-match cache client; RediSearch module probe | `EstimationCache.from_url` fails; caching degrades (the app still starts) |
+| `redis` | `>=8.1.0` | Exact-match cache client; RediSearch module probe; Session 12 runtime-toggle hash | `EstimationCache.from_url` fails; caching degrades (the app still starts); the toggles fall back to `Settings` |
 | `redisvl` | `>=0.27.2` | Vector index and query for the semantic cache | The semantic cache cannot be built; it stays a no-op |
 | `pypdf` | `>=6.19.0` | Extracts text from `.pdf` attachments | PDF attachments raise an extraction error (422) |
 | `python-docx` | `>=1.2.0` | Extracts text from `.docx` attachments | DOCX attachments raise an extraction error (422) |
@@ -102,7 +102,7 @@ Two independent tables price the same product:
 | Table | Location | Models | Used by | Rounding |
 | --- | --- | --- | --- | --- |
 | `PRICING` (local dict in `cost_llm`) | `app/services/llm_service.py` | `deepseek-flash` only | Legacy `/api/v1/estimate` | `round(cost, 4)` |
-| `MODEL_COSTS` (module dict) | `app/services/llm_wrapper.py` | `deepseek-flash`, `gpt-4o-mini`, `gpt-4o`, `claude-haiku-4-5`, `claude-haiku-4-5-20251001`, `claude-sonnet-4-5` | Streaming, `/new-estimate`, per-turn observations | `round(cost, 6)` |
+| `MODEL_COSTS` (module dict) | `app/services/llm_wrapper.py` | `deepseek-flash`, `gpt-4o-mini`, `gpt-4o`, `claude-haiku-4-5`, `claude-haiku-4-5-20251001`, `claude-sonnet-4-5`, `gpt-5-mini`, `gpt-5` | Streaming, `/new-estimate`, per-turn observations, the agent's `usage` | `round(cost, 6)` |
 
 Both agree on DeepSeek's rates (0.15 input / 0.60 output per million tokens). They
 differ in coverage and precision: the same call prices as `0.0008` on the legacy flow
@@ -111,7 +111,10 @@ call cheaper than about $0.00005 reads as `$0.0000` and disappears from totals. 
 ledger sums 6-decimal values and rounds the total to 6 again.
 
 A model missing from `MODEL_COSTS` is priced at zero and logged as
-`model_not_in_cost_table`; the table is not a fallback estimate.
+`model_not_in_cost_table`; the table is not a fallback estimate. Because the agent
+route has an allow-list, every model it accepts must have an entry — otherwise real
+spend is reported as `$0.00`. `tests/test_llm_wrapper.py` asserts that pairing for
+`ALLOWED_AGENT_MODELS` rather than trusting a comment.
 
 Display precision belongs in the client. `format_cost` in `streamlit_app_loader.py`
 formats for the UI; the pricing modules stay numeric.

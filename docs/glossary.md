@@ -245,6 +245,80 @@ so the same key with different text is a different request. The store is
 in-process (256 entries, FIFO), does not survive a restart, and is per worker; a
 replay returns the stored body with `cached=true` and the original `pipeline_ms`.
 
+## Agent vocabulary (Session 12)
+
+**Agent** — a loop that calls an LLM which *decides*, runs tools, and stops when it
+is done. Here it is hand-written (`app/generation/agentic/agent_loop.py`) over the
+raw OpenAI Responses API, because the decision points are the exercise. It is the
+only place in the repo that bypasses `LLMWrapper` on purpose.
+
+**Tool schema (flat, strict)** — the Responses API shape,
+`{"type": "function", "name": …, "parameters": {…}, "strict": true}`, with
+`name` at the top level rather than nested under `function` as Chat Completions
+requires. `strict` forces every property into `required` (optionality comes from
+nullable unions) and `additionalProperties: false` at every object level.
+
+**`call_id` echo** — the API returns `function_call` items and pauses. Each result
+must come back as `{"type": "function_call_output", "call_id": <the same id>,
+"output": <JSON string>}`. Losing the id, or sending a dict instead of a string,
+breaks the chain silently.
+
+**Trace / `STEP N`** — the ordered record of reason→act→observe, `AgentStep` per
+tool call, rendered by `AgentTrace.render()` as `STEP n / reasoning / action /
+observation`. `reasoning_summary` comes from the Responses API's reasoning summary
+and is `None` when the model emitted none (the renderer says so rather than
+printing a bare dash).
+
+**`stopped_reason`** — how the loop ended: `completed` (a turn with no tool call and
+at least one retrieved budget behind the estimate), `out_of_scope` (the run ended
+without a single `search_budgets` hit, so no estimate was parsed or returned — see
+`message`), `max_iterations` (the safeguard; no final parse), `no_final_estimate`
+(the terminal parse failed). A truncated run is never reported as finished, and a
+run that could not ground an answer is never reported as an estimate.
+
+**`filters_ignored`** — set on the items `search_budgets` returns when the agent's
+structural filter matched nothing but the unfiltered search had hits. The filter is
+fail-soft: the model guesses sector labels in free text (`"Fintech"`) that rarely
+match a corpus label (`"finance"`), and returning nothing would look like an empty
+corpus.
+
+**Contingency** — the flat multiplier `calculate_estimate` adds to each component's
+median reference hours (1.15). It is arithmetic, not a model call, which is what
+makes the cost step reproducible.
+
+**Unbudgeted component** — one with no reference amounts. It costs `0` and is
+flagged rather than invented; `validate_estimate` reports it, and the live agent
+responds by searching again.
+
+## Quality-stage vocabulary (Session 12)
+
+**Augmentation** — the two free passes before assembly: compress each chunk's
+content to its key points, and edge-load the order (best first *and* last) against
+lost-in-the-middle. It preserves every id, so citations stay valid and the citable
+set is unchanged.
+
+**Numeric anchor** — the median of the hours recorded by a line's cited chunks.
+The deterministic half of the semantic gate: a line whose hours deviate from it by
+more than the tolerance is `degraded` without any billed call.
+
+**Semantic gate** vs **citation verification** — two different questions. Citation
+verification (Session 11) asks *was the cited chunk retrieved?*; the gate asks *is
+the number supported by that chunk?* A line can pass the first and fail the second.
+
+**`degraded` line** — a grounded line whose number the evidence does not entail.
+It is neither `grounded` nor `insufficient`: it has evidence, the evidence just does
+not say what the line claims. A degraded line drops the estimate's
+`confidence_pct` to 40.
+
+**Judge** — the strict model that decides entailment, called **once per estimate**
+(batched over its grounded lines, `JudgeVerdicts`), never once per line. An
+unavailable judge vetoes nothing.
+
+**Runtime toggle** — a quality-stage switch stored in the Redis hash
+`estimator:runtime_config` and exposed at `/api/v1/config/retrieval`, so a stage can
+be flipped without an `.env` edit and a restart. It degrades to `Settings` when
+Redis is unreachable.
+
 ## Other
 
 **Guardrail** — an input or output check. Input: moderation, prompt-injection regexes,

@@ -18,7 +18,7 @@ cache stays a no-op. The API does not depend on Redis to answer.
 browser
    |
    v
-streamlit  :8501   streamlit_app_loader.py (typed form + conversational tab)
+streamlit  :8501   streamlit_app_loader.py (typed + conversational + grounded RAG + agent tabs)
    |  HTTP, ESTIMATOR_API_BASE_URL=http://api:8000
    v
 api  :8000         uvicorn app.main:app --reload --reload-dir app
@@ -67,11 +67,15 @@ the only switch between the two; the SQL is portable.
 | `POST /embeddings/compare` | same router | `ChunkingComparator` → eight `Chunker` strategies + `OpenAIEmbedder` (nothing persisted) | `app/embedding_pipeline/analysis/comparison.py` | `get_embedder`, `build_chunkers` |
 | `POST /v1/retrieval/search` | `app/generation/rag/retrieval/router.py` | `pipeline.retrieve` → embedder + `ChunkStore.search`/`search_lexical` + `reciprocal_rank_fusion` + `CrossEncoderReranker` | `app/generation/rag/retrieval/schemas.py` | `get_embedder`, `get_chunk_store`, `get_retrieval_session_factory`, `get_reranker` |
 | `POST /v1/estimate/from-transcript` | `app/generation/rag/estimate_router.py` | `orchestrator.estimate_from_transcript` → reformulator + `pipeline.retrieve` + context assembler + estimator + citation validation + idempotency store | `app/generation/rag/schemas.py` | router-local `get_estimate_settings`; otherwise module-level `get_settings`, lazy `get_llm_wrapper`, `get_idempotency_store` |
-| `POST /v1/estimate/stages/{reformulate,retrieve,assemble,generate}` | same router | the same stage functions, called one at a time | `app/generation/rag/schemas.py` + router-local stage bodies | same |
+| `POST /v1/estimate/stages/{reformulate,retrieve,assemble,generate}` | same router | the same stage functions, called one at a time | `app/generation
+| `POST /v1/estimate/stages/verify` | same router | `quality.hallucination.gate_estimate` (median anchor + one batched judge) | `HallucinationReport` (S12) | `get_llm_wrapper` |
+| `POST /v1/estimate/agent` | `app/generation/agentic/router.py` | `agent_loop.run_estimation_agent` → raw Responses API; `agent_tools` (`search_budgets` wraps `retrieve()`) | `app/generation/agentic/agent_schemas.py` | `get_async_openai_client` (S12) |
+| `POST /embeddings/index/runs`, `GET /embeddings/index/jobs/{id}`, `GET /embeddings/index/stats` | `app/routers/corpus_index.py` | `CorpusIndexService` → `RagIngestService` per document; `ChunkStore.corpus_stats` | `corpus_index.py` models | `get_corpus_index_service`, `get_chunk_store` (S12) |
+| `GET/PUT /api/v1/config/retrieval` | `app/routers/runtime_config_router.py` | `app/runtime_config.py` (Redis hash, `Settings` fallback) | router-local | — (S12) |/rag/schemas.py` + router-local stage bodies | same |
 | `POST /api/v1/ingestion/runs`, `GET /api/v1/ingestion/jobs/{id}` | `app/routers/ingestion.py` | `app/ingestion/orchestrator.py` + repositories | `app/schemas/ingestion.py` | catalog, loader, registry, job session factory |
 
-Nineteen paths appear in the OpenAPI document. `/docs` and `/redoc` are FastAPI's own
-pages, served because `app/main.py` passes `docs_url` and `redoc_url` explicitly.
+Twenty-five paths appear in the OpenAPI document. `/docs` and `/redoc` are FastAPI's
+own pages, served because `app/main.py` passes `docs_url` and `redoc_url` explicitly.
 
 ### Layering
 
@@ -170,11 +174,30 @@ POST /v1/estimate/from-transcript
   -> reformulate: transcript -> EstimationQuery   LLM failure -> fallback source
   -> retrieve search_query with RETRIEVAL_DISTANCE_THRESHOLD (0.65)
        no chunks -> 200 with grounded=false, citations=[], no generation call
+  -> augment? compress each chunk + edge-load the order (ids unchanged)   [S12]
   -> assemble: <source id=…> blocks, 3000-token budget, whole-chunk
   -> generate: one grounded LLM turn              failure -> 502
   -> validate citations against sources_of(context)
        unknown ids -> one corrective retry -> still unknown -> 502
+  -> semantic gate? median anchor + one batched judge      degraded -> confidence_pct=40  [S12]
   -> store under the idempotency key -> 200 EstimateFromTranscriptResponse
+```
+
+Agentic estimate (Session 12):
+
+```text
+POST /v1/estimate/agent
+  -> model allow-list check (422) -> async OpenAI client (none -> 503)
+  -> responses.create(transcript + 3 tool schemas, reasoning, store=true)
+  -> repeat while the turn returned a function_call:
+       dispatch each call (search_budgets -> retrieve(); calculate; validate)
+       -> function_call_output per call_id -> chained by previous_response_id
+     stop on a turn with no call, or at max_iterations
+  -> no search_budgets hit at all?  -> out_of_scope (no estimate, no parse)
+  -> otherwise responses.parse(text_format=AgentEstimate)  failure -> no_final_estimate
+  -> price usage from MODEL_COSTS -> 200 {estimate, trace, iterations,
+                                          stopped_reason, usage, message}
+     any provider error -> 502   (no LLM-level fallback, by design)
 ```
 
 Actor-Critic-Boss:
@@ -207,6 +230,7 @@ Full step-by-step detail, including state and cost semantics, is in
 | Cross-encoder weights | `hf_cache` compose volume (`HF_HOME`) | survive | survive | shared |
 | Ingestion jobs, pseudonym mappings | Postgres volume (or `var/estimator.db`) | survives | survives | shared |
 | Estimate idempotency store (`IdempotencyStore`) | process memory, 256 entries FIFO | lost | lost | forked, not shared |
+| Runtime quality toggles | Redis hash `estimator:runtime_config`, `Settings` fallback | survives | survives | shared |
 | Browser state (`st.session_state`) | Streamlit process | lost | lost on rerun | per session |
 
 Two consequences worth remembering:
@@ -237,8 +261,12 @@ Two consequences worth remembering:
 | Nothing clears the estimate's distance floor | `/v1/estimate/from-transcript` returns 200 with `grounded=false`, `citations=[]`, `confidence_pct=0`; the generation model is never called |
 | Reformulation LLM unavailable | The query is the truncated transcript with `source="fallback"` and confidence ≤ 0.3; the request still runs |
 | Estimate generation fails | 502 `"The estimation model is unavailable. Please retry later."`; the provider error stays in the log |
+| Semantic gate's judge call fails | The line is **not** degraded: `_judge` returns `None` and the veto is skipped, so a broken provider cannot defame a good estimate (gotcha 92) |
+| `OPENAI_API_KEY` absent, agent route | 503 — the agent needs the Responses API specifically; a DeepSeek-only deployment is valid configuration |
+| OpenAI provider fails, agent route | 502 with a generic body; the loop has no LiteLLM fallback by design (gotcha 91) |
+| Redis unreachable, runtime toggles | `GET /api/v1/config/retrieval` answers from `Settings`; a read failure logs and degrades (gotcha 94) |
 
-## Session-7 to Session-10 subsystems
+## Session-7 to Session-12 subsystems
 
 Five subsystems were added after Session 6 and are part of the running service:
 
@@ -279,6 +307,32 @@ Five subsystems were added after Session 6 and are part of the running service:
   `POST /api/v1/ingestion/runs` and `GET /api/v1/ingestion/jobs/{job_id}`.
   Catalog-validated, cleaned, validated and pseudonymized parsing with a job row
   per run. Persists job rows and pseudonym mappings; not the documents.
+- **Generation-quality stages** (Session 12, spec [020](../specs/020-session-12-augmentation-and-gate.md))
+  — `app/generation/rag/quality/`. `augmentation` compresses each source to its key
+  points and edge-loads the order before assembly; `hallucination` grades every
+  grounded line with a deterministic median anchor plus one batched judge call and
+  exposes `POST /v1/estimate/stages/verify`. Both run inside
+  `orchestrator._ground`, gated by the runtime toggles below. `estimated_hours`
+  became a public field on `RetrievedChunk` so the anchor has something to compare
+  against.
+- **The hand-written agent** (Session 12, spec [022](../specs/022-session-12-agent.md))
+  — `app/generation/agentic/`, exposed as `POST /v1/estimate/agent`. A manual
+  reason→act→observe loop over the raw OpenAI Responses API: three flat `strict`
+  tools (`search_budgets` wraps `retrieve()`, `calculate_estimate` is pure
+  arithmetic, `validate_estimate` runs guardrails), chained with
+  `previous_response_id`, terminating on a turn with no tool call or at a cap. An
+  estimate is only parsed and returned when at least one `search_budgets` call
+  returned a historical budget; otherwise the run reports `out_of_scope` with a
+  `message` and no estimate (gotcha 98). It is
+  the only route that bypasses `LLMWrapper`, deliberately (gotcha 91). It is a
+  second consumer of retrieval and does **not** re-implement it.
+- **Corpus expansion and runtime toggles** (Session 12, spec
+  [021](../specs/021-session-12-corpus-expansion-and-toggles.md)) —
+  `app/generation/rag/index_service.py` + `app/routers/corpus_index.py`
+  (`/embeddings/index/{runs,jobs,stats}`), and `app/runtime_config.py` +
+  `app/routers/runtime_config_router.py` (`GET/PUT /api/v1/config/retrieval`). The
+  toggles read a Redis hash and fall back to `Settings` on any failure, so the API
+  still answers without Redis.
 
 ### Two database stacks, one URL
 

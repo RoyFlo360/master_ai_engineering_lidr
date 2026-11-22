@@ -72,6 +72,20 @@ def _chunk_from_row(
     except (TypeError, ValueError):
         project_year = 0
 
+    # ``estimated_hours`` is a number or nothing. A missing key, a string that is
+    # not numeric, or a value that cannot be coerced all collapse to ``None`` — the
+    # same defensive posture as ``project_year``, because one odd row must not fail
+    # a whole retrieval. ``0`` is a legitimate figure and stays ``0.0``.
+    raw_hours = metadata.get("estimated_hours")
+    estimated_hours: float | None
+    if raw_hours is None:
+        estimated_hours = None
+    else:
+        try:
+            estimated_hours = float(raw_hours)
+        except (TypeError, ValueError):
+            estimated_hours = None
+
     return RetrievedChunk(
         chunk_id=int(_field(row, "chunk_id")),
         document_id=int(_field(row, "document_id")),
@@ -84,6 +98,7 @@ def _chunk_from_row(
         distance=distance,
         rank=rank,
         source=source,
+        estimated_hours=estimated_hours,
     )
 
 

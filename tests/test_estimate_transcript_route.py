@@ -818,7 +818,7 @@ STAGES = [
         "assemble",
         f"{STAGE_PREFIX}/assemble",
         {"chunks": [sample_chunk().model_dump()]},
-        {"stage", "latency_ms", "context", "sources"},
+        {"stage", "latency_ms", "context", "sources", "augmented"},
         "context",
         id="assemble",
     ),

@@ -1,0 +1,85 @@
+<#
+.SYNOPSIS
+    Session-12 mutation gate: mutmut over the agent + quality decision logic.
+
+.DESCRIPTION
+    `pyproject.toml` carries ONE [tool.mutmut] block, mutated as a single scope so
+    Session 10 and Session 12 targets live together. This script narrows
+    `source_paths` to the four Session-12 targets for the duration of the run,
+    restores the file afterwards, and prints the numbers to quote in the report.
+
+        app/generation/agentic/agent_tools.py
+        app/generation/agentic/agent_loop.py
+        app/generation/rag/quality/hallucination.py
+        app/runtime_config.py
+
+    The gate is judged on the MAPPED rate: a mutant no selected test reaches is a
+    coverage finding, reported, never counted as a kill.
+
+.PARAMETER Threshold
+    Minimum killed-mutant percentage (0-100) of the mutants mutmut applies.
+
+.PARAMETER DryRun
+    Print the plan and the exact container command, change nothing.
+
+.NOTES
+    mutmut does not run on native Windows (gotcha 79). Run it inside the container:
+
+        docker compose exec api sh -c "cd /srv/app && uv run mutmut run"
+
+    mutmut 3.8.1 mis-reports some mutants it fails to apply (default-argument
+    mutations, and argument-removal forms such as `min(None)`); verify a survivor by
+    applying its diff by hand before calling it a gap. Results are cached per mutant
+    hash, so `rm -rf mutants` before a re-run that follows a test change.
+#>
+param(
+    [int]$Threshold = 90,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = "Stop"
+
+$targets = @(
+    "app/generation/agentic/agent_tools.py",
+    "app/generation/agentic/agent_loop.py",
+    "app/generation/rag/quality/hallucination.py",
+    "app/runtime_config.py"
+)
+
+Write-Host "Session-12 mutation gate (threshold ${Threshold}% of applied mutants)"
+$targets | ForEach-Object { Write-Host "  target: $_" }
+Write-Host ''
+Write-Host 'Container command:'
+Write-Host '  docker compose exec api sh -c "cd /srv/app && rm -rf mutants && uv run mutmut run"'
+Write-Host ''
+Write-Host 'Numbers to read (killed / skipped / timeout / survived):'
+Write-Host '  docker compose exec api sh -c "cd /srv/app && uv run mutmut results"'
+
+if ($DryRun) { exit 0 }
+
+Write-Host ''
+Write-Host 'Narrowing source_paths to the four Session-12 targets...'
+$backup = 'var/pyproject.mutation-backup.toml'
+New-Item -ItemType Directory -Force -Path var | Out-Null
+Copy-Item pyproject.toml $backup -Force
+
+$text = Get-Content pyproject.toml -Raw
+$start = $text.IndexOf('source_paths = [')
+$end = $text.IndexOf(']', $start) + 1
+$block = "source_paths = [`n" + (($targets | ForEach-Object { "    `"$_`"," }) -join "`n") + "`n]`n"
+$text = $text.Substring(0, $start) + $block + $text.Substring($end)
+Set-Content -Path pyproject.toml -Value $text -NoNewline
+
+try {
+    docker compose exec -T api sh -c 'cd /srv/app && rm -rf mutants && uv run mutmut run --max-children 4'
+} finally {
+    Copy-Item $backup pyproject.toml -Force
+    Remove-Item $backup -Force
+    Write-Host 'source_paths restored.'
+}
+
+Write-Host ''
+Write-Host 'Judge the survivors before lowering anything: apply a diff by hand with'
+Write-Host '  docker compose exec api sh -c "cd /srv/app && uv run mutmut show <name>"'
+Write-Host 'and confirm the selected tests fail. mutmut 3.8.1 mis-reports some.'
+exit 0

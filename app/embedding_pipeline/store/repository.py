@@ -53,6 +53,24 @@ class ChunkStore:
         stmt = select(DocumentRow.id).where(DocumentRow.source_path == source_path)
         return (await session.execute(stmt)).scalar_one_or_none()
 
+    async def corpus_stats(self, session: AsyncSession) -> tuple[int, int]:
+        """``(documents, chunks)`` for the single ``budget`` collection.
+
+        Session 12 has one chunk table; the corpus-expansion UI still wants to
+        show it growing, so this returns the two counts it renders. The HNSW
+        index is a startup/schema fact, reported by the route rather than probed
+        per request.
+        """
+        from sqlalchemy import func
+
+        documents = (
+            await session.execute(select(func.count(func.distinct(ChunkRow.document_id))))
+        ).scalar_one()
+        chunks = (
+            await session.execute(select(func.count()).select_from(ChunkRow))
+        ).scalar_one()
+        return int(documents), int(chunks)
+
     async def persist_document_with_chunks(
         self,
         session: AsyncSession,

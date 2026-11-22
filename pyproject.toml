@@ -98,15 +98,20 @@ markers = [
 ]
 
 [tool.mutmut]
-# Session 10 mutation testing (scripts/mutation_s10.ps1). Mutates the retrieval
-# decision logic only: fusion, the four configurations, the reranker wrapper and
-# the lexical query. `repository.py` is mutated as a FILE, so mutants outside
-# `search_lexical` are expected and are triaged in the report.
+# Mutation testing (scripts/mutation_s10.ps1 and scripts/mutation_s12.ps1). One
+# block, two scopes: mutmut reads a single [tool.mutmut], so both sessions' decision
+# logic is mutated together and each script documents which targets it judges. The
+# Session-10 targets are the retrieval decision logic; the Session-12 targets are
+# the agent's tools/loop, the semantic gate and the runtime-config resolution.
 source_paths = [
     "app/generation/rag/retrieval/fusion.py",
     "app/generation/rag/retrieval/pipeline.py",
     "app/generation/rag/retrieval/reranker.py",
     "app/embedding_pipeline/store/repository.py",
+    "app/generation/agentic/agent_tools.py",
+    "app/generation/agentic/agent_loop.py",
+    "app/generation/rag/quality/hallucination.py",
+    "app/runtime_config.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_rrf_fusion.py",
@@ -118,6 +123,17 @@ pytest_add_cli_args_test_selection = [
     # repository.py is mutated as a file, so the corpus-side tests are needed to
     # map the mutants in find_document_id / persist_document_with_chunks / search.
     "tests/test_rag_ingest_service.py",
+    # Session 12: the agent's tools and loop, the semantic gate, runtime config.
+    "tests/test_agent_tools.py",
+    "tests/test_agent_retrieval_backend.py",
+    "tests/test_agent_internals.py",
+    "tests/test_agent_decisions.py",
+    "tests/test_agent_loop.py",
+    "tests/test_rag_hallucination.py",
+    "tests/test_runtime_config.py",
+    "tests/test_runtime_config_wiring.py",
 ]
-also_copy = ["alembic.ini", "alembic", "app", "data", "evals", "scripts", "examples"]
+also_copy = [
+    "alembic.ini", "alembic", "app", "data", "evals", "scripts", "examples", "exercises",
+]
 debug = true

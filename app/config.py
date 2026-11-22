@@ -117,6 +117,37 @@ class Settings(BaseSettings):
     # if the embedding model or the chunking template changes.
     RETRIEVAL_DISTANCE_THRESHOLD: float = Field(default=0.65, ge=0.0, le=2.0)
 
+    # --- Session 12 fields (hand-written agentic layer) -------------------------
+    # The agent drives a MANUAL tool loop over the raw OpenAI Responses API. This is
+    # the one deliberate exception to "everything goes through LLMWrapper", because
+    # seeing the reason->act->observe loop is the exercise. Plain settings, not
+    # runtime-config: there is no per-request override for the model here.
+    AGENT_MODEL: str = "gpt-5-mini"
+    AGENT_REASONING_EFFORT: Literal["minimal", "low", "medium", "high"] = "medium"
+    # Safeguard against a runaway loop, on top of the natural stop (a turn with no
+    # more tool calls). One iteration == one Responses API round-trip.
+    AGENT_MAX_ITERATIONS: int = Field(default=10, ge=1, le=50)
+    # Retrieval knobs the search_budgets tool passes to retrieve(). Looser than the
+    # chain's floor on purpose: the agent issues many narrow per-component queries.
+    AGENT_SEARCH_TOP_K: int = Field(default=5, ge=1, le=50)
+    AGENT_SEARCH_DISTANCE_THRESHOLD: float = Field(default=0.6, ge=0.0, le=2.0)
+    # The judge / compression model for the Session-12 quality stages. gpt-4o-mini is
+    # cheap, already priced in llm_wrapper.MODEL_COSTS, and enough for a classifier.
+    HALLUCINATION_JUDGE_MODEL: str = "gpt-4o-mini"
+    HALLUCINATION_NUMERIC_TOLERANCE: float = Field(default=0.5, ge=0.0, le=5.0)
+    # Whether the chain runs the semantic gate after citation validation. On by
+    # default; the runtime toggle overrides this without a restart.
+    HALLUCINATION_GATE_ENABLED: bool = True
+    # Context augmentation (Session 12): compress each source and edge-load the
+    # order before assembly. Both passes are free; the reorder is a pure transform.
+    AUGMENTATION_ENABLED: bool = True
+    AUGMENTATION_COMPRESS: bool = True
+    AUGMENTATION_REORDER: bool = True
+    # Two-stage hours synthesis on contradicting sources. DECLARED AND INERT:
+    # synthesis is not built this session (gotcha 89). The key exists so the runtime
+    # toggle layer is complete and the next session flips a switch, not a schema.
+    SYNTHESIS_ENABLED: bool = False
+
     # Session 7 (extension) — data ingestion: catalog, cleaning, PII, persistence.
     # Paths are resolved from the project root, never from the process working
     # directory: the container runs from /srv/app and a host run may not.

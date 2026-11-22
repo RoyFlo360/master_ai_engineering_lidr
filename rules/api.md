@@ -10,6 +10,10 @@
 | OpenAPI UI | `/docs`, `/redoc` | Current |
 | Embedding ingest | `/embeddings` | Current, unversioned by mandate (specs 010, 012) |
 | Retrieval search | `/v1/retrieval/search` | Current (spec 016); replaced `/search`, retired in Session 10 |
+| Grounded estimate and its stages | `/v1/estimate/*` | Current (specs 017, 018, 020) |
+| Agentic estimate | `/v1/estimate/agent` | Current (spec 022); shares the `/v1/estimate` router family |
+| Corpus index runs, jobs, stats | `/embeddings/index` | Current (spec 021); inside the sanctioned `/embeddings` prefix |
+| Runtime retrieval toggles | `/api/v1/config/retrieval` | Current (spec 021) |
 | Ingestion runs and jobs | `/api/v1/ingestion` | Current (spec 011) |
 
 - New business endpoints go under `/api/v1`.
@@ -21,8 +25,7 @@
   the defect the retirement removed).
 - Ingestion error bodies are **flat** (`{"reason": ...}`), not nested under
   `detail`, because spec 011 promises that shape; the other routers use FastAPI's
-  default. Both are deliberate — check the spec before "unifying" them.
-- `/sessions` stays unversioned: it predates the policy and clients depend on the
+  default. Both are deliberate — check the spec before "unifying" them.- `/sessions` stays unversioned: it predates the policy and clients depend on the
   path. Do not "fix" it without a spec and a client update.
 - `/health` stays at the root so a container healthcheck does not need the version.
 - A router owns exactly one prefix (`APIRouter(prefix=..., tags=[...])`); the path in

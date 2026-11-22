@@ -131,6 +131,28 @@ def test_a_dated_id_that_is_itself_a_table_key_still_resolves_exactly():
     assert _estimate_cost("claude-haiku-4-5-20251001", 1_000_000, 0) == 1.0
 
 
+def test_gpt_5_is_priced_at_the_operator_rate():
+    """``gpt-5`` is in the agent allow-list, so an unpriced entry meant real spend
+    reported as $0.00 (gotcha 6). $1.25 in / $10.00 out per 1M tokens.
+    """
+    assert _estimate_cost("gpt-5", 1_000_000, 0) == 1.25
+    assert _estimate_cost("gpt-5", 0, 1_000_000) == 10.00
+
+
+def test_every_agent_allow_list_model_is_priced():
+    """A model the route accepts but the table omits bills money it never reports."""
+    from app.generation.agentic.router import ALLOWED_AGENT_MODELS
+
+    for model in ALLOWED_AGENT_MODELS:
+        assert _estimate_cost(model, 1_000_000, 0) > 0.0, model
+
+
+def test_gpt_5_and_gpt_5_mini_are_distinct_entries():
+    """The lookup is an exact-key match, so the mini rate must not leak into gpt-5."""
+    assert _estimate_cost("gpt-5-mini", 1_000_000, 0) == 0.25
+    assert _estimate_cost("gpt-5", 1_000_000, 0) == 1.25
+
+
 def test_usage_from_result_keeps_the_tokens_of_a_replay_but_not_its_cost():
     """The cached counts do not change between replays; the bill does."""
     result = {

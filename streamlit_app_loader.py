@@ -163,8 +163,13 @@ def render_metadata(metadata: dict | None) -> None:
 st.set_page_config(page_title="Software Estimator", page_icon="📊")
 st.title("Software Estimator")
 
-typed_tab, session_tab, rag_tab = st.tabs(
-    ["Typed estimation", "Conversational session", "Grounded RAG (line citations)"]
+typed_tab, session_tab, rag_tab, agent_tab = st.tabs(
+    [
+        "Typed estimation",
+        "Conversational session",
+        "Grounded RAG (line citations)",
+        "Agentic estimate (manual loop)",
+    ]
 )
 
 
@@ -350,6 +355,15 @@ with rag_tab:
     from streamlit_rag_tab import render_rag_tab
 
     render_rag_tab(base_url=API_BASE_URL)
+
+
+# --- tab 4: the hand-written agent with its trace ---------------------------
+
+with agent_tab:
+    # Same rule as the RAG tab: widget calls live inside render_agent_tab.
+    from streamlit_agent_tab import render_agent_tab
+
+    render_agent_tab(base_url=API_BASE_URL)
 
 
 # --- sidebar ----------------------------------------------------------------

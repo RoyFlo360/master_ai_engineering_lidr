@@ -57,6 +57,28 @@ DEFAULT_TIMEOUT = 120.0
 #: Session-state key for the tab's chat history.
 HISTORY_KEY = "rag_tab_messages"
 
+CONFIG_PATH = "/api/v1/config/retrieval"
+
+
+def get_runtime_config(*, base_url: str | None = None, client: Any = None) -> dict:
+    """Read the effective quality-stage toggles (Session 12)."""
+    import httpx
+
+    url = f"{(base_url or API_BASE_URL).rstrip('/')}{CONFIG_PATH}"
+    response = (client or httpx).get(url, timeout=DEFAULT_TIMEOUT)
+    response.raise_for_status()
+    return response.json()
+
+
+def put_runtime_config(changes: dict, *, base_url: str | None = None, client: Any = None) -> dict:
+    """Persist the given toggle overrides and return the effective config."""
+    import httpx
+
+    url = f"{(base_url or API_BASE_URL).rstrip('/')}{CONFIG_PATH}"
+    response = (client or httpx).put(url, json=changes, timeout=DEFAULT_TIMEOUT)
+    response.raise_for_status()
+    return response.json()
+
 #: Placeholder shown where the schema legitimately has no number.
 NO_VALUE = "—"
 
@@ -474,6 +496,29 @@ def render_rag_tab(
         "with the chunks behind every line. Unsupported lines are marked as such "
         "instead of being presented as evidence."
     )
+
+    # Session 12: the quality-stage toggles, so gate-on vs gate-off is one click
+    # (the Redis-backed runtime config; it degrades to Settings when Redis is down).
+    with st.expander("Quality stages (runtime toggles)"):
+        try:
+            config = get_runtime_config(base_url=base_url, client=client)
+            cols = st.columns(3)
+            new_values = {
+                "hallucination_gate_enabled": cols[0].checkbox(
+                    "Hallucination gate", value=bool(config.get("hallucination_gate_enabled", True))
+                ),
+                "augmentation_enabled": cols[1].checkbox(
+                    "Augmentation", value=bool(config.get("augmentation_enabled", True))
+                ),
+                "augmentation_compress": cols[2].checkbox(
+                    "Compress sources", value=bool(config.get("augmentation_compress", True))
+                ),
+            }
+            if st.button("Apply toggles", key="rag_apply_toggles"):
+                put_runtime_config(new_values, base_url=base_url, client=client)
+                st.success("Toggles saved.")
+        except Exception as exc:  # noqa: BLE001 - a toggle panel must not break the tab
+            st.error(f"Could not read the runtime config: {exc}")
 
     with st.form("rag_estimate_form", clear_on_submit=False):
         transcript = st.text_area(

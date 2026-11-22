@@ -64,7 +64,7 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
   `evals/stress/` harnesses
 - [009 — Session 6: per-turn observation, memory drift metrics, stress runner](009-session-6-stress-and-report.md)
   — Implemented · the 13-field `turn_observed` event, `MemoryDriftMetric`, the
-  `N ∈ {1,3,6,10,20}` scenario builder, and the filled stress report
+  `N âˆˆ {1,3,6,10,20}` scenario builder, and the filled stress report
 - [010 — Session 7: embedding pipeline](010-session-7-embedding-pipeline.md)
   — Implemented · structural chunking with a contextual header, batched
   `text-embedding-3-small` calls, `POST /embeddings/ingest`, and the three-pair
@@ -91,6 +91,14 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
   — Implemented · per-line `SourceReference`, the `grounded` integrity rule enforced by the schema, `verify_citations` → `CitationReport`, `document_id` in the context block, and a live run showing 2 `insufficient` lines with no hours
 - [019 — Session 11: RAGAS generation-quality baseline](019-session-11-ragas-baseline.md)
   — Implemented · the five-query golden generation set with corpus-derived ground truth, the collector and the RAGAS scorer behind the four metrics, with the measured table and the reason `context_precision` = 1.000 means nothing on 60 chunks
+- [020 — Session 12: context augmentation and the semantic hallucination gate](020-session-12-augmentation-and-gate.md)
+  — Draft · `RetrievedChunk.estimated_hours`, compress + edge-load augmentation before assembly, and a numeric anchor plus one strict judge call that grades every grounded line `grounded`/`degraded`/`insufficient`. Carries the deferred `task_corpus` + `task_hours` + synthesis note that `session_12_live` needs first
+- [021 — Session 12: corpus expansion and runtime retrieval toggles](021-session-12-corpus-expansion-and-toggles.md)
+  — Draft · `/embeddings/index/runs`, `/jobs/{id}`, `/stats` over the existing tables, and a Redis-backed `/api/v1/config/retrieval` that degrades to `Settings`
+- [022 — Session 12: the hand-written estimation agent](022-session-12-agent.md)
+  — Draft · the manual Responses-API loop, three flat `strict` tools wrapping `retrieve()`, the `STEP N` trace, `POST /v1/estimate/agent`, the CLI and the sample kit
+- [023 — Session 12: the Streamlit agent tab](023-session-12-agent-ui.md)
+  — Draft · a fourth tab that renders the estimate, the trace and the token/cost line, plus the RAG tab's runtime toggle panel
 
 ## How these were written
 

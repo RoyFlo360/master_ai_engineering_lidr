@@ -44,6 +44,11 @@ class RetrievedChunk(BaseModel):
     # ``ts_rank_cd`` from the lexical branch; ``None`` for vector-only hits.
     rank: float | None = None
     source: Source = "vector"
+    # Historical hours recorded for this chunk, carried from the JSONB metadata the
+    # structural chunker wrote. ``None`` means the corpus recorded no value (or one
+    # that is not a number) — never ``0.0``, which is a real figure. The semantic
+    # gate anchors on it and the agent's ``search_budgets`` returns it.
+    estimated_hours: float | None = None
 
 
 class RetrievalResult(BaseModel):

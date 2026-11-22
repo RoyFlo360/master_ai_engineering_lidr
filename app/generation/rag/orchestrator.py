@@ -132,6 +132,20 @@ async def _ground(
 
     from app.generation.rag.context_assembler import assemble, sources_of
 
+    # Session 12 augmentation runs on the retrieved chunks BEFORE assembly, so the
+    # one inclusion decision (assemble / sources_of / included_chunks) still governs
+    # all three consumers. It preserves every id, so citations stay valid.
+    if settings.AUGMENTATION_ENABLED:
+        from app.generation.rag.quality.augmentation import augment_chunks
+
+        with log_stage("augmentation", chunks=len(chunks)) as stage:
+            chunks = augment_chunks(
+                chunks,
+                compress=settings.AUGMENTATION_COMPRESS,
+                reorder=settings.AUGMENTATION_REORDER,
+            )
+            stage["augmented"] = True
+
     with log_stage("assemble", chunks=len(chunks)) as stage:
         context = assemble(chunks)
         allowed_ids = sources_of(chunks)
@@ -182,6 +196,31 @@ async def _ground(
             "Estimate still cites chunk ids outside the retrieved context after "
             f"one corrective retry: {report.dangling_citations}"
         )
+
+    # 6.5 Semantic hallucination gate (Session 12): referential integrity is not
+    #     entailment. A deterministic anchor plus one batched judge grade every
+    #     grounded line; a degraded line downgrades the confidence.
+    if settings.HALLUCINATION_GATE_ENABLED and estimate.grounded:
+        from app.generation.rag.quality.hallucination import gate_estimate
+
+        with log_stage("hallucination_gate", request_id) as stage:
+            gate = await gate_estimate(
+                estimate,
+                chunks,
+                tolerance=settings.HALLUCINATION_NUMERIC_TOLERANCE,
+                judge_model=settings.HALLUCINATION_JUDGE_MODEL,
+            )
+            stage["degraded_lines"] = gate.degraded_lines
+        log.info(
+            "hallucination_report",
+            request_id=request_id,
+            total_lines=gate.total_lines,
+            grounded_lines=gate.grounded_lines,
+            degraded_lines=gate.degraded_lines,
+            insufficient_lines=gate.insufficient_lines,
+        )
+        if gate.has_degraded and estimate.confidence_pct > 40:
+            estimate = estimate.model_copy(update={"confidence_pct": 40})
 
     return estimate, chunks, retries, report
 

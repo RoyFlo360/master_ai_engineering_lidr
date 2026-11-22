@@ -150,3 +150,17 @@ def render_metadata_extraction_prompt(
     system = _env.get_template(f"metadata_extraction/{version}/system.j2").render(**context)
     user = _env.get_template(f"metadata_extraction/{version}/user.j2").render(**context)
     return system, user
+
+
+def render_agent_prompt(version: str = "v1") -> tuple[str, str]:
+    """Render the agent's system prompt and final instruction (Session 12).
+
+    Returns ``(system_prompt, final_instruction)``. The templates carry no
+    variables beyond the version directory, so this is a plain render: no prompt
+    text is ever assembled in Python (rules/development.md's prompt law).
+    """
+    system = _env.get_template(f"agentic_estimation/{version}/system.j2").render()
+    final = _env.get_template(
+        f"agentic_estimation/{version}/final_instruction.j2"
+    ).render()
+    return system, final

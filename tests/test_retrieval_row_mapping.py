@@ -375,3 +375,32 @@ def test_resolve_services_propagates_a_none_factory_result(monkeypatch) -> None:
     monkeypatch.setattr(dependencies, "get_chunk_store", lambda: None)
 
     assert _resolve_services(None, None, None) == (None, None, None)
+
+# --- estimated_hours (Session 12) ------------------------------------------
+
+
+def test_chunk_from_row_carries_the_recorded_hours() -> None:
+    chunk = _chunk_from_row(full_row(metadata={"estimated_hours": 420}), source="vector")
+
+    assert chunk.estimated_hours == 420.0
+
+
+def test_chunk_from_row_leaves_absent_hours_none() -> None:
+    chunk = _chunk_from_row(full_row(metadata={"budget_id": "BUD-1"}), source="vector")
+
+    assert chunk.estimated_hours is None
+
+
+def test_chunk_from_row_treats_a_non_numeric_hours_value_as_absent() -> None:
+    """One odd row must not fail a whole retrieval."""
+    chunk = _chunk_from_row(full_row(metadata={"estimated_hours": "many"}), source="vector")
+
+    assert chunk.estimated_hours is None
+
+
+def test_chunk_from_row_keeps_zero_hours_as_a_real_figure() -> None:
+    """``0`` is a recorded figure, not an absence."""
+    chunk = _chunk_from_row(full_row(metadata={"estimated_hours": 0}), source="vector")
+
+    assert chunk.estimated_hours == 0.0
+    assert chunk.estimated_hours is not None

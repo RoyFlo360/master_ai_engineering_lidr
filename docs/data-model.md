@@ -273,7 +273,8 @@ RetrievalRequest{query (1..20,000),
 
 RetrievedChunk{chunk_id, document_id, budget_id (null), component_id (null),
                chunk_type, content, sector (default "unknown"),
-               project_year (default 0), distance (float | null),
+               project_year (default 0), estimated_hours (float | null),
+               distance (float | null),
                rank (float | null),
                source ("vector" | "lexical" | "fused", default "vector")}
 
@@ -294,6 +295,10 @@ omitted field (use `RETRIEVAL_RECALL_TOP_K`) from an explicit 50. The request's
 - `source` is provenance, not order: `vector`, `lexical`, or `fused` when both
   branches returned the chunk. Reranking reorders results and never relabels
   them.
+- `estimated_hours` (Session 12) is the hours the corpus recorded for the chunk,
+  carried from its JSONB `metadata`. Missing or non-numeric is `null` — never
+  `0.0`, which is a real figure. It is what the semantic gate's numeric anchor
+  compares against and what the agent's `search_budgets` returns.
 - `candidates_evaluated` counts vector rows plus lexical rows before
   deduplication, so a five-chunk reply can report a hundred candidates.
 - `low_confidence` is `true` when `chunks` is empty. It is a count of survivors,
@@ -336,6 +341,18 @@ CitationReport{total_lines (≥0), grounded_lines (≥0), dangling_lines (≥0),
 LineCitation{module, component,
              status ("grounded" | "dangling" | "insufficient"),
              cited_chunk_ids (list[int]), dangling_chunk_ids (list[int])}
+
+# Session 12 — the semantic gate (same module)
+JudgeVerdicts{verdicts: list[LineVerdict]}
+LineVerdict{line_index (≥0, 0-based into the grounded lines sent),
+            entailed (bool), reason (default "")}
+LineGate{module, component,
+         status ("grounded" | "degraded" | "insufficient"),
+         numeric_deviation (≥0.0 | null), reason (default "")}
+HallucinationReport{total_lines, grounded_lines, degraded_lines,
+                    insufficient_lines, lines (list[LineGate]),
+                    has_degraded (derived)}
+VerifyRequest{estimate: GroundedEstimate, kept_chunks (list), use_judge (default true)}
 
 EstimateFromTranscriptRequest{transcript (100..50,000),
                               idempotency_key (≤128 | null),
@@ -445,3 +462,63 @@ stored generated column would bypass the GIN index silently.
 `pseudonym_mappings` / `ingestion_jobs` tables are documented in spec
 [011](../specs/011-session-7-data-ingestion.md); their payloads are unchanged by
 Session 8.
+
+## Agent shapes (Session 12)
+
+`app/generation/agentic/agent_schemas.py`. Deliberately separate from
+`GroundedEstimate`: the agent's final parse could not satisfy the per-line citation
+contract, and forcing it would turn a successful loop into a schema retry storm.
+
+```text
+SearchBudgetsFilters{sectors (list[str] | null), component_type (str | null),
+                     year_min (int | null), year_max (int | null)}
+SearchBudgetsArgs{query (1..), filters (SearchBudgetsFilters | null)}
+ComponentInput{name (1..), reference_amounts (list[float])}
+CalculateEstimateArgs{components (list[ComponentInput])}
+ValidateComponentInput{name (1..), estimated_hours (float),
+                       reference_amounts (list[float] = [])}
+ValidateEstimateArgs{components, total_hours (float)}
+
+AgentStep{step (≥1), reasoning_summary (str | null), tool (str),
+          tool_args (dict), observation (str)}
+AgentTrace{steps (list[AgentStep]), render() -> "STEP n / reasoning / action /
+           observation"}
+
+AgentComponent{name, estimated_hours (≥0), cited_chunk_ids (list[int] = []),
+               rationale}
+AgentEstimate{components, total_hours (≥0), assumptions (list[str] = []),
+              confidence ("low" | "medium" | "high")}
+AgentUsage{tokens_in (≥0), tokens_out (≥0), cost_usd (≥0.0)}
+AgentRunResult{estimate (AgentEstimate | null), trace: AgentTrace, iterations (≥0),
+               stopped_reason ("completed" | "max_iterations" | "no_final_estimate"
+                              | "out_of_scope"),
+               usage (AgentUsage | null), message (str | null)}
+
+AgentEstimateRequest{transcript (100..50,000), max_iterations (1..50, default 10),
+                     top_k (1..50 | null), model (str | null)}   # extra fields forbidden
+AgentEstimateResponse{estimate, trace, iterations, stopped_reason, usage, message}
+```
+
+## Corpus-index and toggle shapes (Session 12)
+
+`app/routers/corpus_index.py` and `app/runtime_config.py`.
+
+```text
+IndexRunRequest{documents (list[Budget], 1..200),
+                document_type (default "historical_budget"),
+                chunk_type (default "budget_component")}       # extra fields forbidden
+IndexRunResponse{job_id (uuid), documents_total (≥0), status}
+IndexJobView{job_id, status, documents_processed (≥0), error_message (str | null),
+             started_at, finished_at (| null)}
+CollectionStats{collection, documents (≥0), chunks (≥0), hnsw_indexed (bool)}
+CorpusStats{collections (list[CollectionStats]), total_chunks (≥0)}
+
+RetrievalConfigUpdate{hallucination_gate_enabled, augmentation_enabled,
+                      augmentation_compress, augmentation_reorder,
+                      synthesis_enabled (all bool | null),
+                      hallucination_numeric_tolerance (0.0..5.0 | null)}
+```
+
+No new tables: the corpus index reuses `documents` / `chunks` / `ingestion_jobs`, and
+the toggles live in the Redis hash `estimator:runtime_config` — not in Postgres, and
+not in `Settings`, which stays the default.

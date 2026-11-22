@@ -4,14 +4,16 @@ AI Engineering Master con Lidr
 A FastAPI service that turns a meeting transcription — or a typed project brief —
 into a software project estimation, with three Streamlit clients:
 
-- `streamlit_app_loader.py` — the client `docker compose` runs. Three tabs: the typed
+- `streamlit_app_loader.py` — the client `docker compose` runs. Four tabs: the typed
   `POST /api/v1/new-estimate` form (project type, detail level and output format drive
   a versioned prompt, with tokens/cost/running totals in the sidebar), a
   **Conversational session** tab over the `/sessions` endpoints (multi-turn, PDF/DOCX
-  attachments, live `ProjectMetadata` panel, "New conversation"), and a **Grounded
+  attachments, live `ProjectMetadata` panel, "New conversation"), a **Grounded
   RAG (line citations)** tab over `POST /v1/estimate/from-transcript` — per-line
   evidence, per-line sources and the citation report (its body lives in
-  `streamlit_rag_tab.py`).
+  `streamlit_rag_tab.py`) — and an **Agentic estimate (manual loop)** tab over
+  `POST /v1/estimate/agent`, which renders the estimate, the `STEP N` trace and the
+  token/cost line (body in `streamlit_agent_tab.py`).
 - `streamlit_app.py` — streams the answer token by token over SSE and tracks
   token usage and cost in the sidebar.
 - `streamlit_app_estimation_api.py` — waits for the full JSON response, then shows
@@ -29,7 +31,7 @@ its settings validation without one.
 ```shell
 uv sync                                # create/refresh .venv from uv.lock
 uv run uvicorn app.main:app --reload   # API on http://localhost:8000
-uv run streamlit run streamlit_app_loader.py          # three-tab client (typed + session + grounded RAG), the one compose runs
+uv run streamlit run streamlit_app_loader.py          # four-tab client (typed + session + grounded RAG + agent), the one compose runs
 uv run streamlit run streamlit_app.py                 # streaming client on :8501
 uv run streamlit run streamlit_app_estimation_api.py  # JSON client, also :8501
 uv lock --check                        # is uv.lock still in step with pyproject.toml?
@@ -46,7 +48,7 @@ reads that path, not a `config.toml` at the repository root.
 ## Running the whole stack with Docker
 
 `docker-compose.yml` builds one image and runs Redis, the API and the Streamlit client
-(`streamlit_app_loader.py`, the three-tab client):
+(`streamlit_app_loader.py`, the four-tab client):
 
 ```shell
 docker compose up --build      # build and start in the foreground (Ctrl-C stops it)
@@ -413,14 +415,78 @@ POST /v1/estimate/from-transcript
 - **Idempotency is in-process.** A replay with the same key returns
   `cached=true` and the stored `pipeline_ms`; a restart forgets it.
 - Each step is also callable alone: `POST /v1/estimate/stages/reformulate`,
-  `/retrieve`, `/assemble`, `/generate` — stateless, for debugging.
-- **The Streamlit client has a tab for it.** `streamlit_app_loader.py` → *Grounded
+  `/retrieve`, `/assemble`, `/generate` — stateless, for debugging.- **The Streamlit client has a tab for it.** `streamlit_app_loader.py` → *Grounded
   RAG (line citations)* renders the module/task table, the per-line sources and
   the citation report, which is how the feature is accepted by hand.
 - **Verification** is `scripts/demo_verify_citations_s11.py` (`--offline` for the
   reproducible acceptance demo, `--live` for a real run), and the generation-quality
   baseline is measured with RAGAS — see
   [`session11_report.md`](session11_report.md).
+
+## Session 12 — the hand-written agent, and the quality stages behind it
+
+A fixed pipeline (reformulate → retrieve → generate) cannot know how many budget
+searches a transcript needs. A brief that mixes a business backend, an ERP
+integration and a mobile app needs one search per component, and the right number is
+only visible after reading it. `POST /v1/estimate/agent` therefore hands the
+transcript to a **manual reason → act → observe loop** that decides for itself and
+returns the estimate *plus its trace*.
+
+```shell
+curl -s localhost:8000/v1/estimate/agent -H 'content-type: application/json' \
+  -d '{"transcript": "...at least 100 characters..."}'
+# -> {"estimate": {...} | null,
+#     "trace": {"steps": [{"step": 1, "reasoning_summary": "...", "tool": "search_budgets",
+#                           "tool_args": {...}, "observation": "..."}]},
+#     "iterations": 7, "stopped_reason": "completed", "message": null,
+#     "usage": {"tokens_in": 26425, "tokens_out": 3725, "cost_usd": 0.014056}}
+```
+
+- **Three tools, flat `strict: true` schemas.** `search_budgets` **wraps** the
+  Session-9/10 `retrieve()` — it does not re-implement retrieval. `calculate_estimate`
+  is pure arithmetic: the median of the reference hours plus a flat contingency, and
+  a component with no references costs `0` and is flagged rather than invented.
+  `validate_estimate` runs the S4-style guardrails over the finished estimate.
+- **The loop is hand-written.** One `responses.create` per turn, a
+  `function_call_output` per call echoing the same `call_id`, chained with
+  `previous_response_id`, stopping on a turn with no tool call or at
+  `max_iterations`. It is the one place in this repo that talks to a provider without
+  `LLMWrapper`, on purpose: seeing the loop is the point.
+- **`stopped_reason` says how it ended** — `completed`, `out_of_scope`,
+  `max_iterations` or `no_final_estimate` — so a truncated run is never mistaken for
+  a finished one. **An estimate needs evidence**: if no `search_budgets` call
+  returned a single historical budget, the run stops as `out_of_scope` with
+  `estimate: null` and a `message` explaining why — a transcript about a house or a
+  factory line gets a refusal, not an invented table of hours. It is a `200`: the
+  refusal is an answer, not a transport error.
+- **`usage` is priced, not guessed.** The output tokens are OpenAI's; the cost comes
+  from `MODEL_COSTS` (`gpt-5-mini` at `0.25`/`2.00` per 1M, `gpt-5` at `1.25`/`10.00`).
+  Agent spend still does not reach `GET /api/v1/usage`, which reads the in-process
+  ledger.
+- **Run it from the CLI:** `scripts/run_agent_s12.py <transcript> [--model] [--effort]
+  [--max-iterations] [--out]`. The deliverable trace for the complex transcript is
+  committed at `exercises/session-12/example_trace_complex.txt`.
+- **The Streamlit client has a tab for it.** *Agentic estimate (manual loop)* posts
+  to the endpoint and renders the estimate table, the `STEP N` trace and the
+  token/cost line.
+
+**Quality stages (Session 11 live parity).** Three additions sit behind the
+`GET/PUT /api/v1/config/retrieval` toggles:
+
+- **`estimated_hours` on every retrieved chunk.** `POST /v1/retrieval/search` chunk
+  objects now carry the hours the corpus recorded (`null` when it recorded none).
+- **Context augmentation** compresses each source and edge-loads the order (best
+  first *and* last) before assembly. It preserves every id, so citations stay valid.
+- **A semantic hallucination gate.** `verify_citations` proves a cited chunk was
+  retrieved; the gate proves the number is *supported* by it — a deterministic median
+  anchor plus one batched judge call per estimate. `POST
+  /v1/estimate/stages/verify` runs it alone (`use_judge=false` for the free half). A
+  degraded line drops `confidence_pct` to 40.
+- **Corpus expansion** without a script: `POST /embeddings/index/runs` (202 + job),
+  `GET /embeddings/index/jobs/{id}`, `GET /embeddings/index/stats`.
+
+See [`session12_report.md`](session12_report.md) for the live runs (two CLI runs and
+one through the UI, ~$0.03 total) and the mutation-gate numbers.
 
 [`arquitectura-actual.md`](arquitectura-actual.md) is the Session-9 diagnosis that
 motivated this: a raw transcript traced through the retrieval route, and the
@@ -810,7 +876,7 @@ uv run pytest tests/test_llm_service.py -v
 uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost_after_the_tokens" -v
 ```
 
-Measured today: **989 passed, 24 skipped** — the skips are the opt-in Postgres
+Measured today: **1210 passed, 24 skipped** — the skips are the opt-in Postgres
 tests (set `TEST_DATABASE_URL` to run them; they need a live database).
 
 The suite is hermetic: settings are built in-process (`_env_file=None`), both provider

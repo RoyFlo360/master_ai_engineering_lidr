@@ -45,6 +45,7 @@ from app.generation.rag.errors import (
 )
 from app.generation.rag.estimator import generate_estimate
 from app.generation.rag.orchestrator import estimate_from_transcript
+from app.generation.rag.quality.hallucination import gate_estimate
 from app.generation.rag.retrieval.errors import RerankerUnavailable, RetrievalUnavailable
 from app.generation.rag.retrieval.pipeline import retrieve
 from app.generation.rag.retrieval.schemas import (
@@ -59,13 +60,14 @@ from app.generation.rag.schemas import (
     EstimateFromTranscriptResponse,
     EstimationQuery,
     GroundedEstimate,
+    HallucinationReport,
     StageEnvelope,
+    VerifyRequest,
 )
 
 log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/v1/estimate", tags=["estimate-rag"])
-
 PUBLIC_GENERIC_ERROR = "Failed to estimate from the transcript."
 PUBLIC_EMBEDDER_ERROR = "Embedding service is not available."
 PUBLIC_RERANKER_ERROR = "Reranking service is unavailable. Please retry later."
@@ -122,6 +124,9 @@ class StageRetrieveRequest(BaseModel):
         return self.query or ""
 
 
+StageVerifyRequest = VerifyRequest
+
+
 class StageAssembleRequest(BaseModel):
     """Body of ``POST /v1/estimate/stages/assemble``."""
 
@@ -131,6 +136,12 @@ class StageAssembleRequest(BaseModel):
     max_tokens: int = Field(
         default=3000, ge=1, description="Context budget forwarded to the assembler."
     )
+    augment: bool = Field(
+        default=False,
+        description="Apply the Session 12 augmentation passes before assembly.",
+    )
+    compress: bool = Field(default=True, description="Compress each source to key points.")
+    reorder: bool = Field(default=True, description="Edge-load reorder (lost in the middle).")
 
 
 class StageGenerateRequest(BaseModel):
@@ -184,6 +195,9 @@ class StageAssembleResponse(StageEnvelope):
     latency_ms: int = Field(default=0, ge=0)
     context: str
     sources: list[int] = Field(description="Chunk ids present in the context, sorted.")
+    augmented: bool = Field(
+        default=False, description="Whether the Session 12 augmentation passes ran."
+    )
 
 
 class StageGenerateResponse(StageEnvelope):
@@ -340,9 +354,14 @@ async def stage_assemble(request: StageAssembleRequest) -> StageAssembleResponse
     from app.generation.rag.context_assembler import assemble, sources_of
 
     started = time.perf_counter()
+    chunks = request.chunks
+    if request.augment:
+        from app.generation.rag.quality.augmentation import augment_chunks
+
+        chunks = augment_chunks(chunks, compress=request.compress, reorder=request.reorder)
     try:
-        context = assemble(request.chunks, max_tokens=request.max_tokens)
-        sources = sources_of(request.chunks, max_tokens=request.max_tokens)
+        context = assemble(chunks, max_tokens=request.max_tokens)
+        sources = sources_of(chunks, max_tokens=request.max_tokens)
     except ContextAssemblyError as exc:
         raise _chain_error(exc, stage="assemble") from exc
     except Exception as exc:  # noqa: BLE001
@@ -355,7 +374,10 @@ async def stage_assemble(request: StageAssembleRequest) -> StageAssembleResponse
         raise HTTPException(status_code=500, detail=PUBLIC_GENERIC_ERROR) from exc
 
     return StageAssembleResponse(
-        latency_ms=_elapsed_ms(started), context=context, sources=sorted(sources)
+        latency_ms=_elapsed_ms(started),
+        context=context,
+        sources=sorted(sources),
+        augmented=request.augment,
     )
 
 
@@ -386,3 +408,36 @@ async def stage_generate(request: StageGenerateRequest) -> StageGenerateResponse
         raise HTTPException(status_code=500, detail=PUBLIC_GENERIC_ERROR) from exc
 
     return StageGenerateResponse(latency_ms=_elapsed_ms(started), estimate=estimate)
+
+
+@router.post(
+    "/stages/verify",
+    response_model=HallucinationReport,
+    responses={502: {"description": "The semantic judge failed"}},
+)
+async def stage_verify(request: StageVerifyRequest) -> HallucinationReport:
+    """Run the semantic hallucination gate over a generated estimate (Session 12).
+
+    Where ``/generate`` returns REFERENTIAL grounding, this returns SEMANTIC
+    grounding: a deterministic anchor plus (optionally) one batched judge call.
+    ``use_judge=False`` is the free arithmetic half.
+    """
+    settings = get_settings()
+    # ``kept_chunks`` is typed ``list`` on the request model to avoid importing the
+    # retrieval schema here; validate it now so the gate receives real chunks rather
+    # than raw dicts (a dict reaches ``chunk.chunk_id`` as an AttributeError).
+    kept = [
+        chunk if isinstance(chunk, RetrievedChunk) else RetrievedChunk.model_validate(chunk)
+        for chunk in request.kept_chunks
+    ]
+    try:
+        return await gate_estimate(
+            request.estimate,
+            kept,
+            tolerance=settings.HALLUCINATION_NUMERIC_TOLERANCE,
+            judge_model=settings.HALLUCINATION_JUDGE_MODEL,
+            use_judge=request.use_judge,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.error("estimate_stage_failed", stage="verify", error_type=type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Hallucination gate failed.") from exc

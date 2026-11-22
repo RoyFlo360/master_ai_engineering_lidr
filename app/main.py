@@ -6,7 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.embedding_pipeline.router import router as embeddings_router
+from app.generation.agentic.router import router as agent_router
 from app.generation.rag.estimate_router import router as estimate_router_rag
+from app.routers.corpus_index import router as corpus_index_router
+from app.routers.runtime_config_router import router as runtime_config_router
 from app.generation.rag.retrieval.router import router as retrieval_router
 from app.ingestion.startup import validate_catalog_at_startup
 from app.routers import estimations, ingestion, sessions
@@ -75,6 +78,9 @@ app.include_router(embeddings_router)
 app.include_router(retrieval_router)
 app.include_router(estimate_router_rag)
 app.include_router(ingestion.router)
+app.include_router(agent_router)
+app.include_router(corpus_index_router)
+app.include_router(runtime_config_router)
 
 
 @app.get("/health")

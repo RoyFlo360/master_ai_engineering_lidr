@@ -208,6 +208,84 @@ class GroundedEstimate(BaseModel):
     )
 
 
+# ---------------------------------------------------------------------------
+# Session 12 — semantic hallucination gate.
+#
+# ``verify_citations`` (spec 018) proves REFERENTIAL integrity: the cited chunk
+# was retrieved. It cannot prove the number is ENTAILED by that chunk. The gate
+# adds the semantic layer: a deterministic numeric anchor plus one batched judge
+# call grading every grounded line grounded / degraded / insufficient.
+# ---------------------------------------------------------------------------
+
+LineGateStatus = Literal["grounded", "degraded", "insufficient"]
+
+
+class LineVerdict(BaseModel):
+    """The strict judge's verdict for one grounded line.
+
+    ``line_index`` is the 0-based position in the grounded-line list the gate sent,
+    which is how a batched response maps back to a line without the model having to
+    echo free-text identifiers.
+    """
+
+    line_index: int = Field(ge=0, description="0-based index into the grounded lines sent.")
+    entailed: bool = Field(
+        description="True iff the cited evidence supports the line's hours/scope."
+    )
+    reason: str = Field(default="", description="One-sentence justification.")
+
+
+class JudgeVerdicts(BaseModel):
+    """The judge's full batched response: one verdict per grounded line."""
+
+    verdicts: list[LineVerdict] = Field(default_factory=list)
+
+
+class LineGate(BaseModel):
+    """Graded semantic-gate result for one estimate line."""
+
+    module: str
+    component: str
+    status: LineGateStatus
+    numeric_deviation: float | None = Field(
+        default=None,
+        ge=0.0,
+        description="Relative gap between the line's hours and the deterministic "
+        "anchor (|line - anchor| / anchor). None when no anchor was available.",
+    )
+    reason: str = Field(default="", description="Why the line was degraded.")
+
+
+class HallucinationReport(BaseModel):
+    """Aggregate of the semantic gate over an estimate's lines."""
+
+    total_lines: int = Field(ge=0)
+    grounded_lines: int = Field(ge=0)
+    degraded_lines: int = Field(ge=0)
+    insufficient_lines: int = Field(ge=0)
+    lines: list[LineGate] = Field(default_factory=list)
+
+    @property
+    def has_degraded(self) -> bool:
+        """True when any grounded line failed the semantic check."""
+        return self.degraded_lines > 0
+
+
+class VerifyRequest(BaseModel):
+    """Payload for ``POST /v1/estimate/stages/verify``."""
+
+    model_config = {"extra": "forbid"}
+
+    estimate: GroundedEstimate
+    kept_chunks: list = Field(
+        default_factory=list, description="list[RetrievedChunk]; loose to avoid a cycle."
+    )
+    use_judge: bool = Field(
+        default=True,
+        description="False runs only the free deterministic anchor (no LLM call).",
+    )
+
+
 class EstimateFromTranscriptRequest(BaseModel):
     """Payload for ``POST /v1/estimate/from-transcript``."""
 
@@ -250,6 +328,5 @@ class EstimateFromTranscriptResponse(BaseModel):
 
 class StageEnvelope(BaseModel):
     """Common shape for the four stateless stage endpoints."""
-
     stage: Literal["reformulate", "retrieve", "assemble", "generate"]
     latency_ms: int = Field(ge=0)

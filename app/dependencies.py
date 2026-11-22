@@ -298,6 +298,24 @@ def get_openai_client() -> OpenAI | None:
 
 
 @lru_cache
+def get_async_openai_client():
+    """Lazy async OpenAI client for the Session-12 agentic loop.
+
+    The agent drives the raw Responses API with ``await``, so it needs an async
+    client rather than the sync one used by moderation and embeddings. Returns
+    ``None`` when no OpenAI key is configured; the agent needs OpenAI specifically
+    for the Responses API, so a DeepSeek-only deployment refuses rather than
+    billing the wrong provider.
+    """
+    from openai import AsyncOpenAI
+
+    settings = get_settings()
+    if not settings.OPENAI_API_KEY:
+        return None
+    return AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+
+
+@lru_cache
 def get_semantic_cache() -> EstimationSemanticCache | None:
     """Build the semantic cache, swallowing setup errors so the rest of the
     pipeline keeps working if Redis Stack / RediSearch is not available

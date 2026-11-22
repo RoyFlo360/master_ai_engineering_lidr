@@ -1,0 +1,137 @@
+[project]
+name = "master-ai-engineering-lidr"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { email = "rodrigo.flores@storicard.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.141.1",
+    "fpdf2>=2.7.9",
+    "instructor",
+    "jinja2>=3.1.6",
+    "litellm>=1.83.0,<1.107",
+    "openai>=1.0.0,<3.13",
+    # Session 7 — embedding pipeline: token counting for the structural chunker.
+    "tiktoken>=0.7.0",
+    # Session 7 — data ingestion: catalog, cleaning, PII, persistence.
+    "pyyaml>=6.0",
+    "sqlalchemy[asyncio]>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.1",
+    "pandas>=2.2",
+    "pandera>=0.20",
+    "openpyxl>=3.1",
+    "faker>=24.0",
+    "presidio-analyzer>=2.2",
+    "presidio-anonymizer>=2.2",
+    "spacy>=3.7",
+    # Spanish NER model. spaCy models are not on PyPI as importable packages, so
+    # this is a pinned wheel from the explosion releases. Without it Presidio
+    # silently misses Hispanic names and ingestion degrades to the regex
+    # fallback (emails/ids only, never PERSON). Declared here — rather than left
+    # as a `spacy download` step — so the host venv, CI and the image all get it.
+    "es-core-news-md @ https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl",
+    "pydantic-settings>=2.15.0",
+    "pypdf>=6.19.0",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.9",
+    "python-dotenv>=1.2.3",
+    "redis>=8.1.0",
+    "redisvl>=0.27.2",
+    "sse-starlette>=3.4.11",
+    "streamlit>=1.64.0",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.53.0",
+    "asyncpg>=0.29",
+    "pgvector>=0.3",
+    "langchain-text-splitters>=0.3.0",
+    "nltk>=3.9",
+    "langchain-experimental>=0.3.0",
+    "langchain-openai>=0.2.0",
+    "anthropic>=0.40",
+    "sentence-transformers>=3.0",
+]
+
+[project.scripts]
+master-ai-engineering-lidr = "master_ai_engineering_lidr:main"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "mutmut==3.8.1",
+    "pytest>=9.1.1",
+]
+
+[project.optional-dependencies]
+# Session 11 (spec 019) — RAGAS generation baseline: HOST-ONLY scoring stack.
+#
+# An extra rather than a `dev` dependency on purpose. `ragas` pulls
+# `scikit-network`, which has no linux/py3.14 wheel and must compile; the slim
+# image has no g++, so putting it in `dev` makes `uv sync` inside the container
+# fail (and with it `docker compose exec api pytest -q`). Scoring never happens
+# inside the image — it needs OPENAI_API_KEY and a live corpus — so the runtime
+# and the container's test environment stay free of it.
+#
+#   uv run --extra ragas python scripts/score_ragas_s11.py samples.json
+#
+# The collector (`scripts/eval_generation_s11.py`) does not use this stack at
+# all; `ragas` also imports `langchain_community.chat_models.vertexai`, which
+# langchain-community 0.4.x no longer ships, so the scorer installs a stub.
+ragas = [
+    "ragas>=0.4",
+    "datasets>=2.19",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+markers = [
+    "postgres: needs a real database via TEST_DATABASE_URL (skipped otherwise)",
+]
+
+[tool.mutmut]
+# Mutation testing (scripts/mutation_s10.ps1 and scripts/mutation_s12.ps1). One
+# block, two scopes: mutmut reads a single [tool.mutmut], so both sessions' decision
+# logic is mutated together and each script documents which targets it judges. The
+# Session-10 targets are the retrieval decision logic; the Session-12 targets are
+# the agent's tools/loop, the semantic gate and the runtime-config resolution.
+source_paths = [
+    "app/generation/rag/retrieval/fusion.py",
+    "app/generation/rag/retrieval/pipeline.py",
+    "app/generation/rag/retrieval/reranker.py",
+    "app/embedding_pipeline/store/repository.py",
+    "app/generation/agentic/agent_tools.py",
+    "app/generation/agentic/agent_loop.py",
+    "app/generation/rag/quality/hallucination.py",
+    "app/runtime_config.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/test_rrf_fusion.py",
+    "tests/test_hybrid_retrieve.py",
+    "tests/test_reranker.py",
+    "tests/test_retrieval_route.py",
+    "tests/test_retrieval_row_mapping.py",
+    "tests/test_lexical_search_sql.py",
+    # repository.py is mutated as a file, so the corpus-side tests are needed to
+    # map the mutants in find_document_id / persist_document_with_chunks / search.
+    "tests/test_rag_ingest_service.py",
+    # Session 12: the agent's tools and loop, the semantic gate, runtime config.
+    "tests/test_agent_tools.py",
+    "tests/test_agent_retrieval_backend.py",
+    "tests/test_agent_decisions.py",
+    "tests/test_agent_loop.py",
+    "tests/test_rag_hallucination.py",
+    "tests/test_runtime_config.py",
+]
+also_copy = [
+    "alembic.ini", "alembic", "app", "data", "evals", "scripts", "examples", "exercises",
+]
+debug = true

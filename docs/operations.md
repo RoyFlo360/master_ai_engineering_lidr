@@ -16,7 +16,7 @@
 uv sync                                        # .venv from uv.lock
 uv lock --check                                # is the lockfile in step with pyproject.toml?
 uv run uvicorn app.main:app --reload           # API on :8000, /docs and /redoc
-uv run streamlit run streamlit_app_loader.py   # three-tab client (typed + sessions + grounded RAG)
+uv run streamlit run streamlit_app_loader.py   # four-tab client (typed + sessions + grounded RAG + agent)
 uv run streamlit run streamlit_app.py          # streaming client
 uv run streamlit run streamlit_app_estimation_api.py   # JSON client
 ```
@@ -33,7 +33,7 @@ uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost
 ```
 
 The suite is hermetic: it reads no `.env`, reaches no provider, and needs no Redis or
-database. Measured today: **989 passed, 24 skipped** — the skips are the opt-in
+database. Measured today: **1210 passed, 24 skipped** — the skips are the opt-in
 Postgres modules (the `postgres` marker).
 
 To replay the persistence tests against a real database:
@@ -83,6 +83,49 @@ loaded but produced the wrong ranking. Any non-zero exit means `rerank=true` wil
 return `502`. The weights (~120 MB) are cached in the `hf_cache` named volume
 mounted at `/root/.cache/huggingface` (`HF_HOME`), so recreating the container does
 not force a re-download.
+
+### The agent (Session 12, real OpenAI calls)
+
+```shell
+# cheap loop debugging: the simple transcript, a small effort
+docker compose exec api uv run python scripts/run_agent_s12.py \
+    exercises/session-12/sample_transcript_simple.txt --model gpt-5-mini --effort low
+
+# the deliverable run
+docker compose exec api uv run python scripts/run_agent_s12.py \
+    exercises/session-12/sample_transcript_complex.txt --model gpt-5-mini --effort medium \
+    --out exercises/session-12/example_trace_complex.txt
+```
+
+Prerequisites: `OPENAI_API_KEY` in the container's environment (a DeepSeek-only
+`.env` is valid configuration but the agent refuses with **503**), the Postgres
+stack up, and the corpus ingested — `search_budgets` calls the real pipeline, so an
+empty corpus now yields a **refusal** (`stopped_reason=out_of_scope`, no estimate)
+rather than an all-zero estimate. Check the corpus with
+`GET /embeddings/index/stats`. The CLI exits 1 with a clear message when the key is
+missing. A complex transcript costs roughly one cent; the printed `tokens`/`cost`
+line is the receipt.
+
+Observation to expect on a healthy run: more than one `search_budgets` call, a
+`calculate_estimate`, a `validate_estimate`, and `stopped_reason=completed`. If
+`validate_estimate` reports an issue, the loop normally searches again — that
+recovery is visible as the extra steps in the trace. A transcript that is not about
+software (a house, a factory line) stops with `out_of_scope`, no tool steps and a
+`message` explaining the scope — that is the designed answer, not a bug.
+
+From the UI: the **Agentic estimate (manual loop)** tab, four-tab client, against
+`http://localhost:8501`.
+
+### Mutation gate (Session 12)
+
+```shell
+docker compose exec api sh -c "cd /srv/app && rm -rf mutants && uv run mutmut run"
+```
+
+`mutmut` cannot run on native Windows (gotcha 79). Read the output, then judge the
+survivors by hand before treating them as gaps: mutmut 3.8.1 mis-classifies mutants
+in this repo (gotcha 96), and every mutant's module must appear in
+`pytest_add_cli_args_test_selection` or its mutants read as survivors.
 
 ### Evaluate and stress (real provider calls)
 
@@ -173,8 +216,27 @@ Read by `app/config.py` (`Settings`), from the environment or the root `.env`.
 | `RERANKER_MODEL` | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Cross-encoder id; ~120 MB download on first use, cached under `HF_HOME` |
 | `RETRIEVAL_DISTANCE_THRESHOLD` | `0.65` | Cosine-distance floor (0..2) that `POST /v1/estimate/from-transcript` passes to retrieval; nothing above it counts as evidence. `/v1/retrieval/search` applies a floor only when the request supplies one |
 
-Not part of `Settings`:
+Session 12 (`app/config.py`, the `AGENT_*` and quality-stage block):
 
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `AGENT_MODEL` | `gpt-5-mini` | Model for `POST /v1/estimate/agent`; must be in the route's allow-list |
+| `AGENT_REASONING_EFFORT` | `medium` | `minimal` / `low` / `medium` / `high`, passed to the Responses API |
+| `AGENT_MAX_ITERATIONS` | `10` | Loop safeguard: one iteration = one Responses round-trip (1..50) |
+| `AGENT_SEARCH_TOP_K` | `5` | Chunks `search_budgets` requests per component query (1..50) |
+| `AGENT_SEARCH_DISTANCE_THRESHOLD` | `0.6` | Cosine-distance floor for the agent's searches (0..2) |
+| `HALLUCINATION_GATE_ENABLED` | `true` | Run the semantic gate inside the chain; overridable at runtime |
+| `HALLUCINATION_JUDGE_MODEL` | `gpt-4o-mini` | The strict judge (one batched call per estimate) |
+| `HALLUCINATION_NUMERIC_TOLERANCE` | `0.5` | Relative anchor tolerance; beyond it a line is `degraded` (0..5) |
+| `AUGMENTATION_ENABLED` | `true` | Compress + edge-load before assembly; overridable at runtime |
+| `AUGMENTATION_COMPRESS` / `AUGMENTATION_REORDER` | `true` | The two augmentation passes, individually |
+| `SYNTHESIS_ENABLED` | `false` | **Declared but inert** — contradiction synthesis is not built (`AGENTS.md` gotcha 89) |
+
+Every toggle above is also exposed at `GET/PUT /api/v1/config/retrieval`, which
+overrides it in Redis without a restart and falls back to these values when Redis is
+unreachable.
+
+Not part of `Settings`:
 | Variable | Default | Read by |
 | --- | --- | --- |
 | `ESTIMATOR_API_BASE_URL` | `http://localhost:8000` | The Streamlit apps, via `getenv`; compose sets `http://api:8000` |
@@ -184,7 +246,6 @@ Not part of `Settings`:
 `LLM_PROVIDER=anthropic` satisfies the settings validator but the legacy flow raises
 `LLMServiceError("Unsupported LLM provider")` when it is selected; the typed and
 conversational flows are provider-agnostic through LiteLLM.
-
 ## Operational failure modes
 
 | Symptom | Cause | Action |
@@ -201,7 +262,7 @@ conversational flows are provider-agnostic through LiteLLM.
 | `.env` missing | `Settings` raises at startup | Copy `.env.example` to `.env` and set a key |
 | Streaming returns an `error` frame | Provider failure after the stream started | The HTTP status is already 200; read the frame and the `estimate_stream_failed` log |
 | `rerank=true` returns 502 | The cross-encoder did not load: no weights, no network, or a broken `torch` install | Run `docker compose exec api python -m app.generation.rag.retrieval.verify_reranker`; first use downloads ~120 MB into `HF_HOME`/`hf_cache`. `rerank=false` keeps working |
-| An estimate comes back `grounded=false` | No retrieved chunk was close enough — cosine distance ≤ `RETRIEVAL_DISTANCE_THRESHOLD` (0.65) is required — so the chain skipped generation instead of answering from memory | Check the corpus is ingested (`select count(*) from chunks`), confirm the reformulated `search_query` is English — the corpus is English and a Spanish query matches poorly — and inspect the query with `POST /v1/estimate/stages/reformulate` |
+| An estimate comes back `grounded=false` | No retrieved chunk was close enough — cosine distance = `RETRIEVAL_DISTANCE_THRESHOLD` (0.65) is required — so the chain skipped generation instead of answering from memory | Check the corpus is ingested (`select count(*) from chunks`), confirm the reformulated `search_query` is English — the corpus is English and a Spanish query matches poorly — and inspect the query with `POST /v1/estimate/stages/reformulate` |
 | A replayed estimate is regenerated after a restart | The idempotency store is process-local (256 entries, FIFO) | Expected; Redis is the production answer. With `--workers N` a replay may also miss by landing on another worker |
 
 ## Manual verification runbook (Session 7)
@@ -462,7 +523,7 @@ uv run pytest tests/test_embedding_schemas.py tests/test_embedding_chunker.py `
   tests/test_embedding_performance.py tests/test_embedding_security.py `
   tests/test_compare_cli.py -q            # 90 passed
 
-uv run pytest -q                          # 989 passed, 24 skipped
+uv run pytest -q                          # 1210 passed, 24 skipped
 
 $env:TEST_DATABASE_URL="postgresql+psycopg://estimator:estimator@localhost:5433/estimator"
 uv run pytest -q -m postgres              # 24 passed

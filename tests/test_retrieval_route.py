@@ -63,6 +63,7 @@ CHUNK_KEYS = {
     "content",
     "sector",
     "project_year",
+    "estimated_hours",
     "distance",
     "rank",
     "source",
