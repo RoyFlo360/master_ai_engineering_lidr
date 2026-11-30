@@ -16,7 +16,7 @@
 uv sync                                        # .venv from uv.lock
 uv lock --check                                # is the lockfile in step with pyproject.toml?
 uv run uvicorn app.main:app --reload           # API on :8000, /docs and /redoc
-uv run streamlit run streamlit_app_loader.py   # four-tab client (typed + sessions + grounded RAG + agent)
+uv run streamlit run streamlit_app_loader.py   # five-tab client (typed + sessions + grounded RAG + agent + graph)
 uv run streamlit run streamlit_app.py          # streaming client
 uv run streamlit run streamlit_app_estimation_api.py   # JSON client
 ```
@@ -33,7 +33,7 @@ uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost
 ```
 
 The suite is hermetic: it reads no `.env`, reaches no provider, and needs no Redis or
-database. Measured today: **1210 passed, 24 skipped** — the skips are the opt-in
+database. Measured today: **1322 passed, 24 skipped** — the skips are the opt-in
 Postgres modules (the `postgres` marker).
 
 To replay the persistence tests against a real database:
@@ -62,6 +62,67 @@ Service names are `postgres`, `redis`, `api` and `streamlit`. The repository is
 bind-mounted at `/srv/app`; `uvicorn` reloads changes under `app/`, and Streamlit
 reruns on save. `pyproject.toml`, `uv.lock` and `Dockerfile` changes require
 `--build`.
+
+#### Build time (spec 028)
+
+`api` and `streamlit` share one image tag, `estimator:local`, declared once in the
+`x-estimator-image` YAML anchor at the top of `docker-compose.yml`. Before spec 028
+they each had their own `build: .`, so Compose ran the whole Dockerfile — `uv sync`
+included — **once per service** and produced two 20.6 GB images. `docker compose
+build` now builds once and the second service reuses the tag.
+
+The dependency install uses a BuildKit cache mount:
+
+```dockerfile
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
+```
+
+What that buys you, measured on this machine, and what it does not:
+
+- The uv download cache (~6.4 GB of wheels) lives in BuildKit's cache store, not in
+  the image. The dependency layer was 13.6 GB; `/opt/venv` is only 6.4 GB, so the
+  other half was exactly this cache, stored twice. `ls /root/.cache` inside the
+  image is now empty, and the image is 10.4 GB instead of 20.6 GB.
+- A rebuild after a `pyproject.toml`/`uv.lock` change reuses those wheels instead of
+  re-downloading them: `uv sync` went from **10 m 41 s** of downloading to **31.7 s**
+  with zero `Downloading` lines.
+- It requires BuildKit. Docker Desktop 23+ and Docker Engine 23+ enable it by
+  default; the `# syntax=docker/dockerfile:1.7` first line is what allows
+  `RUN --mount` to parse. Set `DOCKER_BUILDKIT=1` on an older daemon. Without
+  BuildKit the directive is ignored and the build still works — it is just the old
+  slow path.
+- It does **not** shorten `docker compose build --no-cache`. That flag throws the
+  layer cache away on purpose; the cache mount is not a shortcut around it.
+- `sharing=locked` is **not** set. It was tried and dropped: it does not touch layer
+  export (the real remaining cost) and buys nothing when one developer builds at a
+  time. Add `,sharing=locked` only if two builds ever run concurrently.
+
+**An app-code-only change does not run `uv sync` at all** — `pyproject.toml` and
+`uv.lock` are `COPY`ed before the app code, so the dependency layer stays cached and
+only the small `COPY` layers rebuild. That ordering is load-bearing; do not move a
+`COPY` of dependency-relevant files below it. Measured: touching `app/main.py` and
+rebuilding → **7.9 s**, every step `CACHED`.
+
+**To clear the wheel cache** (a corrupted download, or reclaiming disk):
+
+```shell
+docker builder prune --filter type=exec.cachemount
+```
+
+`.dockerignore` keeps `.venv/`, `var/`, `mutants/`, `__pycache__/` and every source
+tree the Dockerfile does not `COPY` (`tests/`, `docs/`, `specs/`, `rules/`,
+`evals/`, `exercises/`, `examples/`) out of the build context. The compose bind
+mount supplies them at run time, so nothing is lost. If a future Dockerfile
+`COPY`s one of those trees, remove its `.dockerignore` line in the same change or
+the build will fail with a confusing "not found".
+
+The remaining big cost is CUDA: `sentence-transformers` pulls `torch`, which pulls
+the `nvidia/*` wheels (3.0 GB) and `triton` (~1 GB). On this machine the 6.79 GB
+dependency layer takes **~354 s to export and ~98 s to unpack**, out of a 463.7 s
+build — so a `uv.lock` change still costs ~6 min even with the wheel cache warm. A
+CPU-only torch index would remove ~5 GB of that; it is spec 028's first follow-up and
+needs the reranker gate re-run as its verification.
 
 `alembic upgrade head` applies the Session-10 FTS migration `0004_rag_fts` on
 Postgres: it adds `chunks.content_tsv` (generated, stored) and its GIN index
@@ -113,19 +174,75 @@ recovery is visible as the extra steps in the trace. A transcript that is not ab
 software (a house, a factory line) stops with `out_of_scope`, no tool steps and a
 `message` explaining the scope — that is the designed answer, not a bug.
 
-From the UI: the **Agentic estimate (manual loop)** tab, four-tab client, against
+From the UI: the **Agentic estimate (manual loop)** tab, fourth tab of the five-tab
+client, against
 `http://localhost:8501`.
 
-### Mutation gate (Session 12)
+### Mutation gate (Session 12 / Session 13)
 
 ```shell
 docker compose exec api sh -c "cd /srv/app && rm -rf mutants && uv run mutmut run"
 ```
 
-`mutmut` cannot run on native Windows (gotcha 79). Read the output, then judge the
-survivors by hand before treating them as gaps: mutmut 3.8.1 mis-classifies mutants
-in this repo (gotcha 96), and every mutant's module must appear in
-`pytest_add_cli_args_test_selection` or its mutants read as survivors.
+`mutmut` cannot run on native Windows (gotcha 79). `[tool.mutmut]` is ONE block
+holding all three sessions' targets; `scripts/mutation_s12.ps1` and
+`scripts/mutation_s13.ps1` narrow `source_paths` to their own targets for the run and
+restore `pyproject.toml` afterwards (`-DryRun` prints the plan and changes nothing).
+Read the output, then judge the survivors by hand before treating them as gaps:
+mutmut 3.8.1 mis-classifies mutants in this repo (gotcha 96), and every mutant's
+module must appear in `pytest_add_cli_args_test_selection` or its mutants read as
+survivors.
+
+### The estimation graph (Session 13, real OpenAI calls)
+
+```shell
+# 1. Ingest the task corpus once. Embeddings are billed; the ingest is idempotent
+#    (unique source_path), so a re-run is a no-op.
+docker compose exec api uv run python scripts/build_task_corpus.py --ingest
+
+# 2. Run the graph. LLM calls are billed: one extract + classify + generate per run,
+#    plus one search per component.
+docker compose exec api uv run python scripts/run_graph_s13.py \
+    exercises/session-13/sample_transcript_complex.txt \
+    --estimation-id s13-complex \
+    --out exercises/session-13/example_run_complex.txt
+```
+
+Prerequisites: `OPENAI_API_KEY` (the nodes call OpenAI through `LLMWrapper`),
+`EMBEDDING_MODEL=text-embedding-3-small`, the compose Postgres up and migrated, and
+the task corpus ingested. Inside the container the checkpointer uses
+`AsyncPostgresSaver` over `DATABASE_URL` and creates `checkpoints`,
+`checkpoint_writes` and `checkpoint_blobs` on first `setup()`; on a host run with the
+SQLite default it falls back to `MemorySaver` and the response says
+`checkpointer: "memory"`.
+
+Check the corpus landed before spending on a run:
+
+```shell
+curl -s http://localhost:8000/embeddings/index/stats
+```
+
+Expect the printed run to show at least one requirement and two components, a
+non-empty `BUDGET MATCHES` section and a `status` of `validated` or `needs_review`. A
+run with no matches and `needs_review` means the corpus is not ingested (or the
+transcript is out of scope) — not a crash.
+
+Each run also writes a bundle to `exercises/session-13/runs/<timestamp>-<id>/`:
+`logs.txt`, `run_state.json`, `trace.jsonl`, `graph.mmd`, `graph.dot`,
+`run_path.mmd`, `run_report.md`, `checkpoint.txt`. `--memory` skips Postgres;
+`--stub` swaps the real retrieval for `exercises/session-12/reference_retrieval.py`
+so only the three LLM nodes bill; `--no-export` prints without writing.
+
+From the UI: the **Estimation graph (LangGraph)** tab, fifth tab, against
+`http://localhost:8501`; it runs the graph and writes the same bundle.
+
+The deterministic halves need no agent at all:
+
+```shell
+curl -s -X POST http://localhost:8000/v1/estimate/tasks/hours \
+  -H 'content-type: application/json' \
+  -d '{"modules":[{"name":"Billing","tasks":[{"name":"Invoice PDF"}]}]}'
+```
 
 ### Evaluate and stress (real provider calls)
 
@@ -230,7 +347,19 @@ Session 12 (`app/config.py`, the `AGENT_*` and quality-stage block):
 | `HALLUCINATION_NUMERIC_TOLERANCE` | `0.5` | Relative anchor tolerance; beyond it a line is `degraded` (0..5) |
 | `AUGMENTATION_ENABLED` | `true` | Compress + edge-load before assembly; overridable at runtime |
 | `AUGMENTATION_COMPRESS` / `AUGMENTATION_REORDER` | `true` | The two augmentation passes, individually |
-| `SYNTHESIS_ENABLED` | `false` | **Declared but inert** — contradiction synthesis is not built (`AGENTS.md` gotcha 89) |
+| `SYNTHESIS_ENABLED` | `false` | Contradiction synthesis: when on, `task_hours` reports an `HourRange` for disagreeing neighbours instead of a point (spec 024) |
+
+Session 13 adds the per-task hours and graph settings:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `TASK_HOURS_TOP_K` | `5` | Neighbours per task in the consensus (1..50) |
+| `TASK_HOURS_DISTANCE_THRESHOLD` | `0.65` | Cosine cutoff for a usable neighbour |
+| `TASK_HOURS_CONTRADICTION_THRESHOLD` | `0.35` | Coefficient of variation above which a range is reported |
+| `TASK_HOURS_LOW_RELIABILITY` | `0.35` | Reliability below which the agent re-searches a task |
+| `GRAPH_EXTRACTION_MODEL` | `gpt-4o-mini` | Extract/classify node model |
+| `GRAPH_GENERATION_MODEL` | `gpt-4o` | Consolidation node model |
+| `LOGFIRE_SERVICE_NAME` | `estimator` | Logfire service name; no `LOGFIRE_TOKEN` means spans export nothing |
 
 Every toggle above is also exposed at `GET/PUT /api/v1/config/retrieval`, which
 overrides it in Redis without a restart and falls back to these values when Redis is
@@ -523,7 +652,7 @@ uv run pytest tests/test_embedding_schemas.py tests/test_embedding_chunker.py `
   tests/test_embedding_performance.py tests/test_embedding_security.py `
   tests/test_compare_cli.py -q            # 90 passed
 
-uv run pytest -q                          # 1210 passed, 24 skipped
+uv run pytest -q                          # 1322 passed, 24 skipped
 
 $env:TEST_DATABASE_URL="postgresql+psycopg://estimator:estimator@localhost:5433/estimator"
 uv run pytest -q -m postgres              # 24 passed
@@ -541,3 +670,4 @@ uv run pytest -q -m postgres              # 24 passed
 | Stress results | `evals/stress/results.csv` | Gitignored, 22 columns |
 | Stress report | `evals/stress/REPORT.md` | Regenerated by the analyzer |
 | Stress fixtures | `evals/stress/fixtures/` | PDFs gitignored; built by the fixture script |
+| Graph run bundle | `exercises/session-13/runs/<timestamp>-<id>/` | Gitignored; written by `scripts/run_graph_s13.py` and the graph tab |

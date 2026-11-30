@@ -92,13 +92,23 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
 - [019 — Session 11: RAGAS generation-quality baseline](019-session-11-ragas-baseline.md)
   — Implemented · the five-query golden generation set with corpus-derived ground truth, the collector and the RAGAS scorer behind the four metrics, with the measured table and the reason `context_precision` = 1.000 means nothing on 60 chunks
 - [020 — Session 12: context augmentation and the semantic hallucination gate](020-session-12-augmentation-and-gate.md)
-  — Draft · `RetrievedChunk.estimated_hours`, compress + edge-load augmentation before assembly, and a numeric anchor plus one strict judge call that grades every grounded line `grounded`/`degraded`/`insufficient`. Carries the deferred `task_corpus` + `task_hours` + synthesis note that `session_12_live` needs first
+  — Implemented · `RetrievedChunk.estimated_hours`, compress + edge-load augmentation before assembly, and a numeric anchor plus a single strict judge call grading every grounded line `grounded`/`degraded`/`insufficient`, with `/stages/verify` for the free arithmetic half. Its deferred `task_corpus` + `task_hours` + synthesis note was fulfilled by spec 024
 - [021 — Session 12: corpus expansion and runtime retrieval toggles](021-session-12-corpus-expansion-and-toggles.md)
-  — Draft · `/embeddings/index/runs`, `/jobs/{id}`, `/stats` over the existing tables, and a Redis-backed `/api/v1/config/retrieval` that degrades to `Settings`
+  — Implemented · `/embeddings/index/runs`, `/jobs/{id}` and `/stats` on the existing tables and `RagIngestService`, plus a Redis-backed `/api/v1/config/retrieval` that degrades to `Settings` when Redis is unreachable
 - [022 — Session 12: the hand-written estimation agent](022-session-12-agent.md)
-  — Draft · the manual Responses-API loop, three flat `strict` tools wrapping `retrieve()`, the `STEP N` trace, `POST /v1/estimate/agent`, the CLI and the sample kit
+  — Implemented · the manual Responses-API loop, three flat `strict` tools wrapping `retrieve()`, the `STEP N` trace, `POST /v1/estimate/agent`, the CLI and the sample kit
 - [023 — Session 12: the Streamlit agent tab](023-session-12-agent-ui.md)
-  — Draft · a fourth tab that renders the estimate, the trace and the token/cost line, plus the RAG tab's runtime toggle panel
+  — Implemented · a fourth tab that renders the estimate, the trace and the token/cost line, plus the RAG tab's runtime toggle panel
+- [024 — Session 13: task corpus, `task_hours` and synthesis](024-session-13-task-corpus-and-hours.md)
+  — Implemented · a seeded `historical_task` corpus, a filterable chunk type, per-task neighbour consensus, and `HourRange` behind `SYNTHESIS_ENABLED` (fulfils the deferred item in spec 020)
+- [025 — Session 13: `session_12_live` parity](025-session-13-agent-live-parity.md)
+  — Implemented · the deterministic wizard (`/stages/structure`, `/tasks/hours`), `make_retrieval_backend`, `derive_task_hours`, the two-phase agent and the conductor
+- [026 — Session 13: the estimation flow as a LangGraph graph](026-session-13-langgraph-flow.md)
+  — Implemented · typed state with three reducers, five nodes, a conditional exit, a Postgres checkpointer, Logfire, `POST /v1/estimate/graph` and the CLI
+- [027 — Session 13: the graph tab and the exported run bundle](027-session-13-graph-ui-and-artifacts.md)
+  — Implemented · a fifth Streamlit tab that triggers and renders runs, plus the `exercises/session-13/` artifact bundle
+- [028 — Build-time and image-size reduction](028-build-time-and-image-size.md)
+  — Implemented · one shared `estimator:local` image so Compose builds the Dockerfile once instead of twice, a BuildKit cache mount for uv so the 6.4 GB wheel cache stops being a layer and survives rebuilds, and a `.dockerignore` that excludes everything the Dockerfile does not `COPY`. Measured: two 20.6 GB images → one; the 13.6 GB dependency layer loses the 6.4 GB cache. No code or API change
 
 ## How these were written
 

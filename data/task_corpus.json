@@ -1,0 +1,1994 @@
+{
+  "document_type": "historical_task_breakdown",
+  "chunk_type": "historical_task",
+  "seed": 1300,
+  "budgets": [
+    {
+      "budget_id": "TASK-2021-0001",
+      "client_metadata": {
+        "name": "Client 01",
+        "sector": "finance",
+        "country": "Spain"
+      },
+      "project_summary": "Multi-tenant SaaS for fleet logistics (#1)",
+      "main_technology": "Python + FastAPI",
+      "year": 2021,
+      "total_estimated_hours": 333,
+      "components": [
+        {
+          "component_id": "search::full-text-search-index",
+          "name": "Full-text search index",
+          "description": "Full-text search index within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 33,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::faceted-filters",
+          "name": "Faceted filters",
+          "description": "Faceted filters within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 27,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::relevance-tuning-and-ranking",
+          "name": "Relevance tuning and ranking",
+          "description": "Relevance tuning and ranking within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::login-and-session-management",
+          "name": "Login and session management",
+          "description": "Login and session management within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 38,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::role-based-access-control",
+          "name": "Role-based access control",
+          "description": "Role-based access control within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 38,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::password-reset-flow",
+          "name": "Password reset flow",
+          "description": "Password reset flow within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 16,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::single-sign-on-oidc",
+          "name": "Single sign-on (OIDC)",
+          "description": "Single sign-on (OIDC) within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 47,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 35,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 51,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 23,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2022-0002",
+      "client_metadata": {
+        "name": "Client 02",
+        "sector": "ecommerce",
+        "country": "Portugal"
+      },
+      "project_summary": "B2B marketplace for industrial spare parts (#2)",
+      "main_technology": "Node.js + NestJS",
+      "year": 2022,
+      "total_estimated_hours": 488,
+      "components": [
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 45,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 33,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::login-and-session-management",
+          "name": "Login and session management",
+          "description": "Login and session management within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 60,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::role-based-access-control",
+          "name": "Role-based access control",
+          "description": "Role-based access control within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 37,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::password-reset-flow",
+          "name": "Password reset flow",
+          "description": "Password reset flow within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::single-sign-on-oidc",
+          "name": "Single sign-on (OIDC)",
+          "description": "Single sign-on (OIDC) within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 65,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::full-text-search-index",
+          "name": "Full-text search index",
+          "description": "Full-text search index within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 45,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::faceted-filters",
+          "name": "Faceted filters",
+          "description": "Faceted filters within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 36,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::relevance-tuning-and-ranking",
+          "name": "Relevance tuning and ranking",
+          "description": "Relevance tuning and ranking within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 29,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rest-endpoints-for-customer-profile",
+          "name": "REST endpoints for customer profile",
+          "description": "REST endpoints for customer profile within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 53,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::pagination-filtering-and-sorting",
+          "name": "Pagination, filtering and sorting",
+          "description": "Pagination, filtering and sorting within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::openapi-documentation",
+          "name": "OpenAPI documentation",
+          "description": "OpenAPI documentation within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 16,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 23,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2023-0003",
+      "client_metadata": {
+        "name": "Client 03",
+        "sector": "healthcare",
+        "country": "Mexico"
+      },
+      "project_summary": "Patient intake and scheduling platform (#3)",
+      "main_technology": "Java + Spring",
+      "year": 2023,
+      "total_estimated_hours": 396,
+      "components": [
+        {
+          "component_id": "customer-api::pagination-filtering-and-sorting",
+          "name": "Pagination, filtering and sorting",
+          "description": "Pagination, filtering and sorting within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::openapi-documentation",
+          "name": "OpenAPI documentation",
+          "description": "OpenAPI documentation within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 14,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 17,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::onboarding-and-sign-up-screens",
+          "name": "Onboarding and sign-up screens",
+          "description": "Onboarding and sign-up screens within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 40,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::offline-cache-and-sync",
+          "name": "Offline cache and sync",
+          "description": "Offline cache and sync within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 47,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::push-notifications",
+          "name": "Push notifications",
+          "description": "Push notifications within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 23,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 41,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 44,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 37,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::csv-and-pdf-export",
+          "name": "CSV and PDF export",
+          "description": "CSV and PDF export within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 27,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::transactional-email",
+          "name": "Transactional email",
+          "description": "Transactional email within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 17,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2024-0004",
+      "client_metadata": {
+        "name": "Client 04",
+        "sector": "industrial",
+        "country": "Chile"
+      },
+      "project_summary": "Retail loyalty and checkout system (#4)",
+      "main_technology": "Go + gRPC",
+      "year": 2024,
+      "total_estimated_hours": 241,
+      "components": [
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 45,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 34,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rest-endpoints-for-customer-profile",
+          "name": "REST endpoints for customer profile",
+          "description": "REST endpoints for customer profile within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 48,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::transactional-email",
+          "name": "Transactional email",
+          "description": "Transactional email within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 24,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 26,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::in-app-inbox",
+          "name": "In-app inbox",
+          "description": "In-app inbox within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 39,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2025-0005",
+      "client_metadata": {
+        "name": "Client 05",
+        "sector": "finance",
+        "country": "Colombia"
+      },
+      "project_summary": "Field-service management for utilities (#5)",
+      "main_technology": "Python + FastAPI",
+      "year": 2025,
+      "total_estimated_hours": 414,
+      "components": [
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 49,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 54,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 29,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::pagination-filtering-and-sorting",
+          "name": "Pagination, filtering and sorting",
+          "description": "Pagination, filtering and sorting within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::openapi-documentation",
+          "name": "OpenAPI documentation",
+          "description": "OpenAPI documentation within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 15,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::transactional-email",
+          "name": "Transactional email",
+          "description": "Transactional email within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 23,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::in-app-inbox",
+          "name": "In-app inbox",
+          "description": "In-app inbox within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 36,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::invoice-synchronisation",
+          "name": "Invoice synchronisation",
+          "description": "Invoice synchronisation within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 59,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 43,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::retry-and-dead-letter-queue",
+          "name": "Retry and dead-letter queue",
+          "description": "Retry and dead-letter queue within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 34,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2021-0006",
+      "client_metadata": {
+        "name": "Client 06",
+        "sector": "ecommerce",
+        "country": "Spain"
+      },
+      "project_summary": "Subscription streaming backend (#6)",
+      "main_technology": "Node.js + NestJS",
+      "year": 2021,
+      "total_estimated_hours": 432,
+      "components": [
+        {
+          "component_id": "erp-integration::invoice-synchronisation",
+          "name": "Invoice synchronisation",
+          "description": "Invoice synchronisation within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 51,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 27,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::retry-and-dead-letter-queue",
+          "name": "Retry and dead-letter queue",
+          "description": "Retry and dead-letter queue within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 30,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::login-and-session-management",
+          "name": "Login and session management",
+          "description": "Login and session management within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 39,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::role-based-access-control",
+          "name": "Role-based access control",
+          "description": "Role-based access control within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 30,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::password-reset-flow",
+          "name": "Password reset flow",
+          "description": "Password reset flow within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 16,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::single-sign-on-oidc",
+          "name": "Single sign-on (OIDC)",
+          "description": "Single sign-on (OIDC) within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 45,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::transactional-email",
+          "name": "Transactional email",
+          "description": "Transactional email within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 18,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::in-app-inbox",
+          "name": "In-app inbox",
+          "description": "In-app inbox within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 30,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 36,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::csv-and-pdf-export",
+          "name": "CSV and PDF export",
+          "description": "CSV and PDF export within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 18,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 27,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::pagination-filtering-and-sorting",
+          "name": "Pagination, filtering and sorting",
+          "description": "Pagination, filtering and sorting within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 19,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::openapi-documentation",
+          "name": "OpenAPI documentation",
+          "description": "OpenAPI documentation within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 10,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 15,
+          "complexity": "low",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2022-0007",
+      "client_metadata": {
+        "name": "Client 07",
+        "sector": "healthcare",
+        "country": "Portugal"
+      },
+      "project_summary": "Multi-tenant SaaS for fleet logistics (#7)",
+      "main_technology": "Java + Spring",
+      "year": 2022,
+      "total_estimated_hours": 233,
+      "components": [
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 37,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 40,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 18,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 17,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::in-app-inbox",
+          "name": "In-app inbox",
+          "description": "In-app inbox within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::invoice-synchronisation",
+          "name": "Invoice synchronisation",
+          "description": "Invoice synchronisation within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 48,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 30,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::retry-and-dead-letter-queue",
+          "name": "Retry and dead-letter queue",
+          "description": "Retry and dead-letter queue within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2023-0008",
+      "client_metadata": {
+        "name": "Client 08",
+        "sector": "industrial",
+        "country": "Mexico"
+      },
+      "project_summary": "B2B marketplace for industrial spare parts (#8)",
+      "main_technology": "Go + gRPC",
+      "year": 2023,
+      "total_estimated_hours": 328,
+      "components": [
+        {
+          "component_id": "customer-api::rest-endpoints-for-customer-profile",
+          "name": "REST endpoints for customer profile",
+          "description": "REST endpoints for customer profile within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 34,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::pagination-filtering-and-sorting",
+          "name": "Pagination, filtering and sorting",
+          "description": "Pagination, filtering and sorting within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 19,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::openapi-documentation",
+          "name": "OpenAPI documentation",
+          "description": "OpenAPI documentation within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 9,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 17,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::full-text-search-index",
+          "name": "Full-text search index",
+          "description": "Full-text search index within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 26,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::faceted-filters",
+          "name": "Faceted filters",
+          "description": "Faceted filters within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 20,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::relevance-tuning-and-ranking",
+          "name": "Relevance tuning and ranking",
+          "description": "Relevance tuning and ranking within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::onboarding-and-sign-up-screens",
+          "name": "Onboarding and sign-up screens",
+          "description": "Onboarding and sign-up screens within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 42,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::offline-cache-and-sync",
+          "name": "Offline cache and sync",
+          "description": "Offline cache and sync within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 43,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::push-notifications",
+          "name": "Push notifications",
+          "description": "Push notifications within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 36,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::csv-and-pdf-export",
+          "name": "CSV and PDF export",
+          "description": "CSV and PDF export within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 19,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 19,
+          "complexity": "low",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2024-0009",
+      "client_metadata": {
+        "name": "Client 09",
+        "sector": "finance",
+        "country": "Chile"
+      },
+      "project_summary": "Patient intake and scheduling platform (#9)",
+      "main_technology": "Python + FastAPI",
+      "year": 2024,
+      "total_estimated_hours": 369,
+      "components": [
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 38,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::retry-and-dead-letter-queue",
+          "name": "Retry and dead-letter queue",
+          "description": "Retry and dead-letter queue within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 33,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 42,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 53,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 45,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::csv-and-pdf-export",
+          "name": "CSV and PDF export",
+          "description": "CSV and PDF export within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::onboarding-and-sign-up-screens",
+          "name": "Onboarding and sign-up screens",
+          "description": "Onboarding and sign-up screens within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 48,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::push-notifications",
+          "name": "Push notifications",
+          "description": "Push notifications within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 20,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2025-0010",
+      "client_metadata": {
+        "name": "Client 10",
+        "sector": "ecommerce",
+        "country": "Colombia"
+      },
+      "project_summary": "Retail loyalty and checkout system (#10)",
+      "main_technology": "Node.js + NestJS",
+      "year": 2025,
+      "total_estimated_hours": 335,
+      "components": [
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 51,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 64,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 26,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::transactional-email",
+          "name": "Transactional email",
+          "description": "Transactional email within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "notifications::sms-gateway",
+          "name": "SMS gateway",
+          "description": "SMS gateway within the Notifications module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 27,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::invoice-synchronisation",
+          "name": "Invoice synchronisation",
+          "description": "Invoice synchronisation within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 62,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 46,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::retry-and-dead-letter-queue",
+          "name": "Retry and dead-letter queue",
+          "description": "Retry and dead-letter queue within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 38,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2021-0011",
+      "client_metadata": {
+        "name": "Client 11",
+        "sector": "healthcare",
+        "country": "Spain"
+      },
+      "project_summary": "Field-service management for utilities (#11)",
+      "main_technology": "Java + Spring",
+      "year": 2021,
+      "total_estimated_hours": 340,
+      "components": [
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 41,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 40,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 23,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::full-text-search-index",
+          "name": "Full-text search index",
+          "description": "Full-text search index within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 28,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::faceted-filters",
+          "name": "Faceted filters",
+          "description": "Faceted filters within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 28,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::relevance-tuning-and-ranking",
+          "name": "Relevance tuning and ranking",
+          "description": "Relevance tuning and ranking within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 20,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::onboarding-and-sign-up-screens",
+          "name": "Onboarding and sign-up screens",
+          "description": "Onboarding and sign-up screens within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 48,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::push-notifications",
+          "name": "Push notifications",
+          "description": "Push notifications within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 23,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 41,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::csv-and-pdf-export",
+          "name": "CSV and PDF export",
+          "description": "CSV and PDF export within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 24,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 24,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2022-0012",
+      "client_metadata": {
+        "name": "Client 12",
+        "sector": "industrial",
+        "country": "Portugal"
+      },
+      "project_summary": "Subscription streaming backend (#12)",
+      "main_technology": "Go + gRPC",
+      "year": 2022,
+      "total_estimated_hours": 360,
+      "components": [
+        {
+          "component_id": "search::faceted-filters",
+          "name": "Faceted filters",
+          "description": "Faceted filters within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::kpi-charts-and-widgets",
+          "name": "KPI charts and widgets",
+          "description": "KPI charts and widgets within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 39,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::csv-and-pdf-export",
+          "name": "CSV and PDF export",
+          "description": "CSV and PDF export within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 24,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "reporting-dashboard::scheduled-email-reports",
+          "name": "Scheduled email reports",
+          "description": "Scheduled email reports within the Reporting Dashboard module (analytics).",
+          "tech_stack": [
+            "Analytics"
+          ],
+          "estimated_hours": 32,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::subscription-plans-and-entitlements",
+          "name": "Subscription plans and entitlements",
+          "description": "Subscription plans and entitlements within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 41,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 27,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::onboarding-and-sign-up-screens",
+          "name": "Onboarding and sign-up screens",
+          "description": "Onboarding and sign-up screens within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 48,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::offline-cache-and-sync",
+          "name": "Offline cache and sync",
+          "description": "Offline cache and sync within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 53,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 37,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::retry-and-dead-letter-queue",
+          "name": "Retry and dead-letter queue",
+          "description": "Retry and dead-letter queue within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 34,
+          "complexity": "medium",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2023-0013",
+      "client_metadata": {
+        "name": "Client 13",
+        "sector": "finance",
+        "country": "Mexico"
+      },
+      "project_summary": "Multi-tenant SaaS for fleet logistics (#13)",
+      "main_technology": "Python + FastAPI",
+      "year": 2023,
+      "total_estimated_hours": 468,
+      "components": [
+        {
+          "component_id": "mobile-app::onboarding-and-sign-up-screens",
+          "name": "Onboarding and sign-up screens",
+          "description": "Onboarding and sign-up screens within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 52,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::offline-cache-and-sync",
+          "name": "Offline cache and sync",
+          "description": "Offline cache and sync within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 68,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "mobile-app::push-notifications",
+          "name": "Push notifications",
+          "description": "Push notifications within the Mobile App module (mobile).",
+          "tech_stack": [
+            "Mobile"
+          ],
+          "estimated_hours": 28,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::login-and-session-management",
+          "name": "Login and session management",
+          "description": "Login and session management within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 57,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::role-based-access-control",
+          "name": "Role-based access control",
+          "description": "Role-based access control within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 39,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::password-reset-flow",
+          "name": "Password reset flow",
+          "description": "Password reset flow within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 24,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::single-sign-on-oidc",
+          "name": "Single sign-on (OIDC)",
+          "description": "Single sign-on (OIDC) within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 75,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::invoice-synchronisation",
+          "name": "Invoice synchronisation",
+          "description": "Invoice synchronisation within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 85,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "erp-integration::inventory-webhooks",
+          "name": "Inventory webhooks",
+          "description": "Inventory webhooks within the ERP Integration module (integration).",
+          "tech_stack": [
+            "Integration"
+          ],
+          "estimated_hours": 40,
+          "complexity": "high",
+          "dependencies": []
+        }
+      ]
+    },
+    {
+      "budget_id": "TASK-2024-0014",
+      "client_metadata": {
+        "name": "Client 14",
+        "sector": "ecommerce",
+        "country": "Chile"
+      },
+      "project_summary": "B2B marketplace for industrial spare parts (#14)",
+      "main_technology": "Node.js + NestJS",
+      "year": 2024,
+      "total_estimated_hours": 357,
+      "components": [
+        {
+          "component_id": "billing::payment-provider-checkout",
+          "name": "Payment provider checkout",
+          "description": "Payment provider checkout within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 45,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "billing::invoice-pdf-generation",
+          "name": "Invoice PDF generation",
+          "description": "Invoice PDF generation within the Billing module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 20,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rest-endpoints-for-customer-profile",
+          "name": "REST endpoints for customer profile",
+          "description": "REST endpoints for customer profile within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 36,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::pagination-filtering-and-sorting",
+          "name": "Pagination, filtering and sorting",
+          "description": "Pagination, filtering and sorting within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 21,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::openapi-documentation",
+          "name": "OpenAPI documentation",
+          "description": "OpenAPI documentation within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 11,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "customer-api::rate-limiting-and-quotas",
+          "name": "Rate limiting and quotas",
+          "description": "Rate limiting and quotas within the Customer API module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 17,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::full-text-search-index",
+          "name": "Full-text search index",
+          "description": "Full-text search index within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::faceted-filters",
+          "name": "Faceted filters",
+          "description": "Faceted filters within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 25,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "search::relevance-tuning-and-ranking",
+          "name": "Relevance tuning and ranking",
+          "description": "Relevance tuning and ranking within the Search module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 22,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::login-and-session-management",
+          "name": "Login and session management",
+          "description": "Login and session management within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 42,
+          "complexity": "high",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::role-based-access-control",
+          "name": "Role-based access control",
+          "description": "Role-based access control within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 33,
+          "complexity": "medium",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::password-reset-flow",
+          "name": "Password reset flow",
+          "description": "Password reset flow within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 17,
+          "complexity": "low",
+          "dependencies": []
+        },
+        {
+          "component_id": "authentication-and-authorization::single-sign-on-oidc",
+          "name": "Single sign-on (OIDC)",
+          "description": "Single sign-on (OIDC) within the Authentication and Authorization module (backend).",
+          "tech_stack": [
+            "Python",
+            "PostgreSQL"
+          ],
+          "estimated_hours": 43,
+          "complexity": "high",
+          "dependencies": []
+        }
+      ]
+    }
+  ]
+}

@@ -26,7 +26,7 @@ from app.embedding_pipeline.pseudonymize import (
 )
 from app.embedding_pipeline.schemas import Budget, IngestResponse
 from app.embedding_pipeline.store.models import EMBEDDING_DIMENSIONS
-from app.embedding_pipeline.store.repository import ChunkStore
+from app.embedding_pipeline.store.repository import ChunkStore, chunk_type_for_document_type
 
 log = structlog.get_logger(__name__)
 
@@ -174,6 +174,7 @@ class RagIngestService:
                     "year": budget.year,
                 },
                 embedded_chunks=embedded,
+                chunk_type=chunk_type_for_document_type(document_type),
             )
             # 6. Commit happens on scope exit.
             return document_id, embedded, entities

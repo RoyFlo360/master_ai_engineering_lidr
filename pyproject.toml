@@ -53,6 +53,9 @@ dependencies = [
     "langchain-openai>=0.2.0",
     "anthropic>=0.40",
     "sentence-transformers>=3.0",
+    "langgraph>=1.2.22",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "logfire[fastapi,httpx]>=6.0.1",
 ]
 
 [project.scripts]
@@ -112,6 +115,14 @@ source_paths = [
     "app/generation/agentic/agent_loop.py",
     "app/generation/rag/quality/hallucination.py",
     "app/runtime_config.py",
+    # Session 13: task-hours consensus + synthesis, the graph nodes/build/artifacts,
+    # and the two-phase conductor (scripts/mutation_s13.ps1).
+    "app/generation/rag/task_hours.py",
+    "app/generation/rag/quality/synthesis.py",
+    "app/domain/graph/nodes.py",
+    "app/domain/graph/build.py",
+    "app/domain/graph/artifacts.py",
+    "app/domain/agent_estimation.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_rrf_fusion.py",
@@ -132,6 +143,13 @@ pytest_add_cli_args_test_selection = [
     "tests/test_rag_hallucination.py",
     "tests/test_runtime_config.py",
     "tests/test_runtime_config_wiring.py",
+    # Session 13: task hours + synthesis + the graph + the conductor.
+    "tests/test_task_hours.py",
+    "tests/test_synthesis.py",
+    "tests/test_graph_nodes.py",
+    "tests/test_graph_build.py",
+    "tests/test_graph_artifacts.py",
+    "tests/test_agent_conductor.py",
 ]
 also_copy = [
     "alembic.ini", "alembic", "app", "data", "evals", "scripts", "examples", "exercises",

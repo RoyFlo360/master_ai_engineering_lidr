@@ -319,6 +319,52 @@ unavailable judge vetoes nothing.
 be flipped without an `.env` edit and a restart. It degrades to `Settings` when
 Redis is unreachable.
 
+## Graph vocabulary (Session 13)
+
+**`StateGraph`** — LangGraph's compiled graph. A node is an async function that takes
+the state and returns a *partial* update; LangGraph merges the update into the
+shared state and follows the edges. `app/domain/graph/build.py` wires five nodes
+sequentially and one conditional exit.
+
+**Reducer** — the merge policy for one state field, declared as
+`Annotated[<type>, operator.add]`. A reducer field *accumulates*: a node returns only
+its new items and they are appended, not overwritten. `EstimationState` has three
+(`budget_matches`, `errors`, `events`); every other field is last-writer-wins.
+
+**`NodeEvent`** — one row of the graph's own trace (`{node, label, message}`),
+appended to the `events` accumulator by each node. It is what makes the run auditable
+without a Logfire token: the exported `trace.jsonl` and the UI's node table both read
+it.
+
+**Checkpointer / `thread_id`** — LangGraph's per-run state store. Each run passes
+`thread_id = estimation_id`, so the state is addressable and, on Postgres, resumable.
+The app uses `AsyncPostgresSaver`; a laptop or SQLite run falls back to an in-memory
+`MemorySaver` and the response labels which one ran (`checkpointer`).
+
+**Conditional exit** — the Level-3 edge after `validate_and_consolidate`:
+`route_on_status` reads the `status` the node set and routes `validated` or
+`needs_review`. Both arms terminate at `END` today; the live session hangs retries
+and human gates off the same seam.
+
+**Run bundle** — the artifacts one execution writes:
+`exercises/session-13/runs/<timestamp>-<id>/` with `logs.txt`, `run_state.json`,
+`trace.jsonl`, `graph.mmd`, `graph.dot`, `run_path.mmd`, `run_report.md` and
+`checkpoint.txt`. Written by the CLI and the Streamlit tab, never by a router.
+
+**`historical_task`** — the chunk type of the task-granular corpus
+(`data/task_corpus.json`), in the same `chunks` table as `budget_component`.
+Retrieval filters on the column; a corpus with no `historical_task` chunks leaves
+every graph component unbudgeted and the run lands `needs_review`, not a crash.
+
+**Task-hours consensus** — `task_hours.distance_weighted_consensus`: an
+inverse-distance weighted mean of a task's historical neighbour hours, with a
+reliability score blending closeness and agreement. No neighbour under the distance
+floor returns `has_match=False` and **no hours** — never an invented `0`.
+
+**`HourRange`** — contradiction synthesis (`app/generation/rag/quality/synthesis.py`): when a task's
+neighbours disagree (coefficient of variation above the threshold) the estimate
+reports a low/high range instead of a false point. Gated by `SYNTHESIS_ENABLED`.
+
 ## Other
 
 **Guardrail** — an input or output check. Input: moderation, prompt-injection regexes,
@@ -368,7 +414,7 @@ because that is what its consumers need. *Composition* is the stage that calls a
 primitive for a purpose, and it now exists:
 `orchestrator.estimate_from_transcript` calls the pipeline in order to estimate,
 and `POST /v1/estimate/from-transcript` mounts it. Keeping the two apart is what
-lets retrieval stay inspectable: the four `/v1/estimate/stages/*` routes expose
+lets retrieval stay inspectable: the six `/v1/estimate/stages/*` routes expose
 each step of the chain separately instead of folding retrieval into an estimation
 endpoint.
 

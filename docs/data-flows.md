@@ -604,29 +604,58 @@ collection (documents, chunks, `hnsw_indexed`).
 
 **Runtime toggles.** `GET /api/v1/config/retrieval` returns the effective value of
 `hallucination_gate_enabled`, `augmentation_enabled`, `augmentation_compress`,
-`augmentation_reorder`, `synthesis_enabled` (declared, inert) and
-`hallucination_numeric_tolerance`. `PUT` writes a Redis hash and returns the new
+`augmentation_reorder`, `synthesis_enabled` (all five now consumed: synthesis gates
+`task_hours`'s contradiction range) and `hallucination_numeric_tolerance`. `PUT` writes a Redis hash and returns the new
 effective values; an unknown key or an out-of-range number is **422**. A Redis read
 failure degrades to `Settings` — the API still answers (gotcha 94). The Streamlit
 RAG tab renders these as a checkbox panel.
 
+## 15. Estimation graph — `POST /v1/estimate/graph` (Session 13)
+
+Transcript in, structured estimate + `status` out; underneath, a LangGraph
+`StateGraph` runs five sequential nodes over a typed state and persists per
+`thread_id`.
+
+1. **Start.** `app/routers/estimate_graph.py` reads `app.state.graph` (built in
+   `lifespan`); `None` → **503**. `estimation_id` (or a fresh UUID) is the
+   checkpointer `thread_id`.
+2. **`extract_requirements`** → `LLMWrapper.complete_structured` with
+   `GRAPH_EXTRACTION_MODEL`; returns the flat requirements list.
+3. **`classify_components`** → the same wrapper; returns components with a category.
+4. **`search_budgets`** → for each component, `make_retrieval_backend` (restricted
+   to `historical_task` chunks) retrieves reference hours; the `operator.add`
+   reducer grows `budget_matches`. A per-component failure is soft → `errors`.
+5. **`generate_estimate`** → `LLMWrapper.complete_structured` with
+   `GRAPH_GENERATION_MODEL`; returns the hours estimate.
+6. **`validate_and_consolidate`** → deterministic guardrails set
+   `status` = `validated` | `needs_review`; a conditional edge routes both to END.
+
+Every node appends a `NodeEvent` to the `events` accumulator and runs inside a
+Logfire span (no-op without a token). The response echoes `checkpointer`
+(`postgres` or `memory`), the `node_events` trace and the Mermaid topology. The CLI
+(`scripts/run_graph_s13.py`) and the Streamlit tab write the run bundle into
+`exercises/session-13/runs/`.
+
 ## Planned flows
 
-Retrieval now has three consumers: flow 11 (the grounded chain), flow 12 (the
-agent, which calls the same `retrieve()` rather than duplicating it) and flow 13
-(the semantic gate, which reads the same chunks). What remains out of scope, all
-by an earlier brief: metadata filters (`EstimationQuery.sector`, `technologies` and
-`project_year` are extracted and unused by the chain), query expansion, multi-index
-routing, and contradiction synthesis (`HourRange`), which is deferred to a
-`session_12_live` plan — see `AGENTS.md` gotcha 89. A Redis-backed idempotency
-store is the deferred operational item: the current store does not survive a
-restart.
+Retrieval has five consumers, all through the same `retrieve()`: flow 11 (the grounded
+chain), flow 12 (the S12 agent), flow 13 (the semantic gate, reading the same chunks),
+flow 15 (the graph's `search_budgets`, via `make_retrieval_backend`) and the per-task
+hours pass (flow 14's `/tasks/hours` and the two agent hours routes, via
+`task_hours.estimate_all`). What remains out of scope, all by an earlier brief:
+metadata filters (`EstimationQuery.sector`, `technologies` and `project_year` are
+extracted and unused by the chain), query expansion, multi-index routing, and the
+live-branch items the Session-13 brief defers (Send-API fan-out, retries, `interrupt()`
+HITL). Contradiction synthesis (`HourRange`) is **built** (spec 024), behind
+`SYNTHESIS_ENABLED`. A Redis-backed idempotency store is the deferred operational
+item: the current store does not survive a restart.
 
 Flow 10 stays an inspection primitive: it returns chunks, scores and provenance
-and stops, which is what its consumers (`scripts/query_examples.py`,
-`examples/trace_s09.py`) need. Flow 11 is the only live path from retrieval to an
-estimate, and it calls flow 10's function rather than duplicating it. See specs
+and stops, which is what its direct consumers (`scripts/query_examples.py`,
+`examples/trace_s09.py`) need. Five flows reach an estimate from retrieval, and every
+one of them calls flow 10's function rather than duplicating it. See specs
 [012](../specs/012-session-8-pgvector-and-search.md),
 [015](../specs/015-session-9-hnsw-index.md),
-[016](../specs/016-session-10-hybrid-and-rerank.md) and
-[017](../specs/017-session-10-grounded-estimation.md).
+[016](../specs/016-session-10-hybrid-and-rerank.md),
+[017](../specs/017-session-10-grounded-estimation.md) and
+[024](../specs/024-session-13-task-corpus-and-hours.md), [026](../specs/026-session-13-langgraph-flow.md).

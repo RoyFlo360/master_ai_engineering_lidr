@@ -359,3 +359,84 @@ async def dispatch_tool(
     if name == "validate_estimate":
         return validate_estimate(raw_args)
     raise ValueError(f"Unknown tool: {name!r}")
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 — the hours-recovery tool set (search_budgets + derive).         #
+# --------------------------------------------------------------------------- #
+ConsensusFn = Callable[[list[tuple[int, float]]], tuple[int, float, float]]
+
+DERIVE_TASK_HOURS_TOOL: dict[str, Any] = {
+    "type": "function",
+    "name": "derive_task_hours",
+    "description": (
+        "Compute a task's hours from historical analogues via distance-weighted "
+        "consensus. Pass the neighbours exactly as search_budgets returned them. It "
+        "does NOT call a model — pure arithmetic. With no usable neighbours it "
+        "reports has_match=false rather than inventing a number."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "module": {"type": "string", "description": "The module the task belongs to."},
+            "task": {"type": "string", "description": "The task name."},
+            "neighbors": {
+                "type": "array",
+                "description": "Historical analogues from search_budgets.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "estimated_hours": {"type": "integer", "minimum": 0},
+                        "distance": {"type": "number", "minimum": 0},
+                        "source_id": {"type": ["integer", "null"]},
+                        "budget_id": {"type": ["string", "null"]},
+                    },
+                    "required": ["estimated_hours", "distance", "source_id", "budget_id"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["module", "task", "neighbors"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
+
+TOOL_SCHEMAS_RECOVERY: list[dict[str, Any]] = [SEARCH_BUDGETS_TOOL, DERIVE_TASK_HOURS_TOOL]
+
+
+def derive_task_hours(raw_args: dict[str, Any], *, consensus_fn: ConsensusFn) -> dict[str, Any]:
+    """Validate arguments, then let the injected consensus compute the hours."""
+    from app.generation.agentic.agent_schemas import DeriveTaskHoursArgs
+
+    args = DeriveTaskHoursArgs.model_validate(raw_args)
+    neighbors = [(n.estimated_hours, n.distance) for n in args.neighbors]
+    if not neighbors:
+        return {
+            "module": args.module,
+            "task": args.task,
+            "has_match": False,
+            "estimated_hours": None,
+            "reliability": None,
+            "summary": f"no usable analogue for {args.task!r}; left unmatched",
+        }
+    hours, reliability, _dispersion = consensus_fn(neighbors)
+    return {
+        "module": args.module,
+        "task": args.task,
+        "has_match": True,
+        "estimated_hours": int(hours),
+        "reliability": reliability,
+        "summary": f"{args.task!r}: {int(hours)}h (reliability {reliability})",
+    }
+
+
+async def dispatch_recovery_tool(
+    name: str, raw_args: dict[str, Any], *, backend: "RetrievalBackend", consensus_fn: ConsensusFn
+) -> dict[str, Any]:
+    """Dispatch one recovery-loop tool call. Unknown names raise."""
+    if name == "search_budgets":
+        return await search_budgets(raw_args, backend=backend)
+    if name == "derive_task_hours":
+        return derive_task_hours(raw_args, consensus_fn=consensus_fn)
+    raise ValueError(f"unknown recovery tool: {name!r}")

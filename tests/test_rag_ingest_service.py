@@ -83,7 +83,14 @@ class FakeStore:
         return self.existing_id
 
     async def persist_document_with_chunks(
-        self, session, *, source_path, document_type, doc_metadata, embedded_chunks
+        self,
+        session,
+        *,
+        source_path,
+        document_type,
+        doc_metadata,
+        embedded_chunks,
+        chunk_type=None,
     ) -> int:
         self.persisted.append(
             {
@@ -91,6 +98,7 @@ class FakeStore:
                 "document_type": document_type,
                 "doc_metadata": doc_metadata,
                 "chunks": list(embedded_chunks),
+                "chunk_type": chunk_type,
             }
         )
         return 1

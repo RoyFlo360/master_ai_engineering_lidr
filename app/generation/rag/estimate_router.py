@@ -59,11 +59,17 @@ from app.generation.rag.schemas import (
     EstimateFromTranscriptRequest,
     EstimateFromTranscriptResponse,
     EstimationQuery,
+    GenerateResult,
     GroundedEstimate,
     HallucinationReport,
     StageEnvelope,
+    StructureEstimate,
+    StructureRequest,
+    TaskHoursRequest,
+    TaskHoursResult,
     VerifyRequest,
 )
+from app.generation.rag.task_hours import estimate_all
 
 log = structlog.get_logger(__name__)
 
@@ -441,3 +447,45 @@ async def stage_verify(request: StageVerifyRequest) -> HallucinationReport:
     except Exception as exc:  # noqa: BLE001
         log.error("estimate_stage_failed", stage="verify", error_type=type(exc).__name__)
         raise HTTPException(status_code=502, detail="Hallucination gate failed.") from exc
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 — the deterministic estimation wizard (structure ? hours).        #
+# --------------------------------------------------------------------------- #
+@router.post("/stages/structure", response_model=GenerateResult)
+async def stage_structure(request: StructureRequest) -> GenerateResult:
+    """Transcript-brief ? module?task structure (no hours). Deterministic path."""
+    import asyncio
+
+    from app.dependencies import get_llm_wrapper
+    from app.prompts.loader import render_structure_prompt
+
+    settings = get_settings()
+    system, user = render_structure_prompt(request.query)
+    try:
+        wrapper = get_llm_wrapper()
+        result, _meta = await asyncio.to_thread(
+            wrapper.complete_structured,
+            system_prompt=system,
+            user_message=user,
+            response_model=StructureEstimate,
+            model_override=settings.GRAPH_EXTRACTION_MODEL,
+        )
+    except Exception as exc:  # noqa: BLE001 — provider failure is a 502, no text leak
+        log.error("estimate_stage_failed", stage="structure", error_type=type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Failed to propose a structure.") from exc
+    return GenerateResult(estimate=result)
+
+
+@router.post("/tasks/hours", response_model=TaskHoursResult)
+async def tasks_hours(request: TaskHoursRequest) -> TaskHoursResult:
+    """Modules ? per-task hours from the historical-task corpus (deterministic)."""
+    try:
+        return await estimate_all(
+            request.modules,
+            top_k=request.search_top_k,
+            distance_threshold=request.search_distance_threshold,
+        )
+    except Exception as exc:  # noqa: BLE001 — retrieval/service failure is a 502
+        log.error("estimate_stage_failed", stage="tasks_hours", error_type=type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Failed to estimate task hours.") from exc

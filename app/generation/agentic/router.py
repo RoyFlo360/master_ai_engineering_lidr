@@ -125,3 +125,73 @@ async def estimate_agent(payload: AgentEstimateRequest) -> AgentEstimateResponse
         usage=_price(model, _usage_of(result)),
         message=result.message,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 — the two-phase agent driving the estimation wizard.             #
+# --------------------------------------------------------------------------- #
+from app.generation.rag.schemas import (  # noqa: E402 — grouped with the S13 routes
+    AgentHoursRequest,
+    AgentStructureRequest,
+    GenerateResult,
+    TaskHoursResult,
+)
+
+
+def _require_client():
+    client = get_async_openai_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="The agent needs an OpenAI API key for the Responses API.",
+        )
+    return client
+
+
+@router.post("/agent/structure", response_model=GenerateResult)
+async def agent_structure(payload: AgentStructureRequest) -> GenerateResult:
+    """Phase 1 — the agent proposes the module ? task structure."""
+    from app.domain.agent_estimation import agent_propose_structure
+
+    settings = get_settings()
+    model = _validate_model(payload.model)
+    client = _require_client()
+    try:
+        return await agent_propose_structure(
+            payload.query,
+            client=client,
+            model=model,
+            reasoning_effort=payload.reasoning_effort or settings.AGENT_REASONING_EFFORT,
+            persona=payload.persona,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001 — provider failure ? 502, no text leak
+        log.error("agent_live_failed", stage="structure", error_type=type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Failed to propose the structure.") from exc
+
+
+@router.post("/agent/hours", response_model=TaskHoursResult)
+async def agent_hours(payload: AgentHoursRequest) -> TaskHoursResult:
+    """Phase 2 — deterministic per-task hours, then agent recovery on flagged tasks."""
+    from app.domain.agent_estimation import agent_estimate_task_hours
+
+    settings = get_settings()
+    model = _validate_model(payload.model)
+    client = _require_client()
+    try:
+        return await agent_estimate_task_hours(
+            payload.modules,
+            client=client,
+            model=model,
+            reasoning_effort=payload.reasoning_effort or settings.AGENT_REASONING_EFFORT,
+            max_iterations=payload.max_iterations or settings.AGENT_MAX_ITERATIONS,
+            top_k=payload.search_top_k,
+            distance_threshold=payload.search_distance_threshold,
+            persona=payload.persona,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001 — provider failure ? 502, no text leak
+        log.error("agent_live_failed", stage="hours", error_type=type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Failed to estimate task hours.") from exc

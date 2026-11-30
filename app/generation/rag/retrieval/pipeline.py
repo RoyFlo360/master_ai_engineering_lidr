@@ -152,6 +152,7 @@ async def retrieve(
     rrf_k: int = 60,
     rerank_top_n: int = 5,
     distance_threshold: float | None = None,
+    chunk_types: list[str] | None = None,
     embedder: Any = None,
     session_factory: Any = None,
     store: Any = None,
@@ -198,6 +199,10 @@ async def retrieve(
     if distance_threshold is not None:
         # Optional so a store/fake written before Session 10 keeps working.
         search_kwargs["distance_threshold"] = distance_threshold
+    if chunk_types:
+        # Session 13: restrict both branches to a chunk-type vocabulary. Optional
+        # so a store/fake written before this change keeps working.
+        search_kwargs["chunk_types"] = chunk_types
 
     # ``session_factory`` is normally ``async_sessionmaker`` (calling it yields an
     # async context manager). A caller that already holds one request-scoped
@@ -210,9 +215,10 @@ async def retrieve(
         vector_rows = list(await store.search(session, **search_kwargs))
         lexical_rows: list[Any] = []
         if hybrid:
-            lexical_rows = list(
-                await store.search_lexical(session, query_text=query, top_k=recall_k)
-            )
+            lexical_kwargs: dict[str, Any] = {"query_text": query, "top_k": recall_k}
+            if chunk_types:
+                lexical_kwargs["chunk_types"] = chunk_types
+            lexical_rows = list(await store.search_lexical(session, **lexical_kwargs))
 
     # One entry per chunk id. Vector rows are inserted first, so a chunk found by
     # both branches keeps its distance and is labelled "vector"; a lexical-only

@@ -18,7 +18,7 @@ cache stays a no-op. The API does not depend on Redis to answer.
 browser
    |
    v
-streamlit  :8501   streamlit_app_loader.py (typed + conversational + grounded RAG + agent tabs)
+streamlit  :8501   streamlit_app_loader.py (typed + conversational + grounded RAG + agent + graph tabs)
    |  HTTP, ESTIMATOR_API_BASE_URL=http://api:8000
    v
 api  :8000         uvicorn app.main:app --reload --reload-dir app
@@ -32,20 +32,24 @@ api  :8000         uvicorn app.main:app --reload --reload-dir app
 redis  :6379       redis/redis-stack:7.4.0-v0 (RediSearch; RedisInsight on :8001)
 ```
 
-Both services build from the same image (`python:3.14-slim`, dependencies installed
-with `uv sync --frozen --no-install-project`) and bind-mount the repository at
-`/srv/app`. The image copies `app/`, the two older Streamlit clients and
-`.streamlit/`; `streamlit_app_loader.py` reaches the container through the bind
-mount, so a standalone image without that mount would not have the compose client.
-Changes to `pyproject.toml`, `uv.lock` or `Dockerfile` need a rebuild; Python edits
-apply live.
+Both services build from **one** image — `estimator:local`, declared once in the
+`x-estimator-image` anchor — (`python:3.14-slim`, dependencies installed with
+`uv sync --frozen --no-install-project` under a BuildKit cache mount for
+`/root/.cache/uv`) and bind-mount the repository at `/srv/app`. The image copies
+`app/`, the two older Streamlit clients and `.streamlit/`; `streamlit_app_loader.py`
+reaches the container through the bind mount, so a standalone image without that
+mount would not have the compose client. Changes to `pyproject.toml`, `uv.lock` or
+`Dockerfile` need a rebuild; Python edits apply live. Spec 028 covers why the image
+is shared and where the uv cache lives.
 
 A Postgres container (`pgvector/pgvector:pg16`, host port 5433) backs both
-persistence layers. It holds four tables: `pseudonym_mappings` and
+persistence layers. It holds four application tables: `pseudonym_mappings` and
 `ingestion_jobs` (ingestion, spec 011), plus `documents` and `chunks` with the
 `vector` extension enabled (the RAG store, spec 012). Migration `0004_rag_fts`
 adds a stored `chunks.content_tsv` column and a GIN index over it; the HNSW
-index is untouched.
+index is untouched. Since Session 13 the `AsyncPostgresSaver` checkpointer adds
+its own three tables in the same database — `checkpoints`, `checkpoint_writes`
+and `checkpoint_blobs` — created by `setup()` at startup, not by a migration.
 
 Outside compose the default `DATABASE_URL` is a SQLite file at `var/estimator.db`,
 so the test suite and a plain `uvicorn` run need no database. `DATABASE_URL` is
@@ -67,26 +71,34 @@ the only switch between the two; the SQL is portable.
 | `POST /embeddings/compare` | same router | `ChunkingComparator` → eight `Chunker` strategies + `OpenAIEmbedder` (nothing persisted) | `app/embedding_pipeline/analysis/comparison.py` | `get_embedder`, `build_chunkers` |
 | `POST /v1/retrieval/search` | `app/generation/rag/retrieval/router.py` | `pipeline.retrieve` → embedder + `ChunkStore.search`/`search_lexical` + `reciprocal_rank_fusion` + `CrossEncoderReranker` | `app/generation/rag/retrieval/schemas.py` | `get_embedder`, `get_chunk_store`, `get_retrieval_session_factory`, `get_reranker` |
 | `POST /v1/estimate/from-transcript` | `app/generation/rag/estimate_router.py` | `orchestrator.estimate_from_transcript` → reformulator + `pipeline.retrieve` + context assembler + estimator + citation validation + idempotency store | `app/generation/rag/schemas.py` | router-local `get_estimate_settings`; otherwise module-level `get_settings`, lazy `get_llm_wrapper`, `get_idempotency_store` |
-| `POST /v1/estimate/stages/{reformulate,retrieve,assemble,generate}` | same router | the same stage functions, called one at a time | `app/generation
+| `POST /v1/estimate/stages/{reformulate,retrieve,assemble,generate}` | same router | the same stage functions, called one at a time | `app/generation/rag/schemas.py` + router-local stage bodies | same |
 | `POST /v1/estimate/stages/verify` | same router | `quality.hallucination.gate_estimate` (median anchor + one batched judge) | `HallucinationReport` (S12) | `get_llm_wrapper` |
+| `POST /v1/estimate/stages/structure`, `POST /v1/estimate/tasks/hours` | same router | `render_structure_prompt` → `LLMWrapper.complete_structured`; `task_hours.estimate_all` → `retrieve()` over `historical_task` chunks | `GenerateResult` / `TaskHoursResult` (S13) | `get_llm_wrapper`; `task_hours` self-wires the retriever |
 | `POST /v1/estimate/agent` | `app/generation/agentic/router.py` | `agent_loop.run_estimation_agent` → raw Responses API; `agent_tools` (`search_budgets` wraps `retrieve()`) | `app/generation/agentic/agent_schemas.py` | `get_async_openai_client` (S12) |
+| `POST /v1/estimate/agent/structure`, `POST /v1/estimate/agent/hours` | same router | `app/domain/agent_estimation.py` conductor → `run_structure_agent` / `run_task_hours_recovery_agent` + `task_hours` + `make_retrieval_backend` | `GenerateResult` / `TaskHoursResult` (S13) | `get_async_openai_client` (S13) |
+| `POST /v1/estimate/graph` | `app/routers/estimate_graph.py` | `app.state.graph` (a compiled LangGraph `StateGraph` built in `lifespan`) → five nodes over `app/domain/graph` | `app/domain/schemas/graph_estimation.py` (S13) | none — the graph and its checkpointer are app state |
 | `POST /embeddings/index/runs`, `GET /embeddings/index/jobs/{id}`, `GET /embeddings/index/stats` | `app/routers/corpus_index.py` | `CorpusIndexService` → `RagIngestService` per document; `ChunkStore.corpus_stats` | `corpus_index.py` models | `get_corpus_index_service`, `get_chunk_store` (S12) |
-| `GET/PUT /api/v1/config/retrieval` | `app/routers/runtime_config_router.py` | `app/runtime_config.py` (Redis hash, `Settings` fallback) | router-local | — (S12) |/rag/schemas.py` + router-local stage bodies | same |
+| `GET/PUT /api/v1/config/retrieval` | `app/routers/runtime_config_router.py` | `app/runtime_config.py` (Redis hash, `Settings` fallback) | router-local | — (S12) |
 | `POST /api/v1/ingestion/runs`, `GET /api/v1/ingestion/jobs/{id}` | `app/routers/ingestion.py` | `app/ingestion/orchestrator.py` + repositories | `app/schemas/ingestion.py` | catalog, loader, registry, job session factory |
 
-Twenty-five paths appear in the OpenAPI document. `/docs` and `/redoc` are FastAPI's
-own pages, served because `app/main.py` passes `docs_url` and `redoc_url` explicitly.
+Thirty paths appear in the OpenAPI document (thirty-one operations: the config
+route answers `GET` and `PUT`). `/docs` and `/redoc` are FastAPI's own pages, served
+because `app/main.py` passes `docs_url` and `redoc_url` explicitly.
 
 ### Layering
 
 ```text
 app/routers/*, app/generation/rag/estimate_router.py,
-app/generation/rag/retrieval/router.py
+app/generation/rag/retrieval/router.py, app/routers/estimate_graph.py
                        HTTP only: parse, delegate, translate exceptions
         |
         v
+app/domain/*           conductors that compose two generation siblings:
+                       agent_estimation.py (the two-phase agent) and
+                       graph/ (the LangGraph StateGraph)
 app/services/*         pipeline logic, provider calls, caches, orchestration
-app/generation/rag/*   the four retrieval configurations, the estimation chain
+app/generation/rag/*   the four retrieval configurations, the estimation chain,
+                       task_hours (per-task consensus), agent_retrieval
         |     \
         |      +--> app/prompts/loader.py (Jinja2 templates on disk)
         |      +--> app/guardrails/*   (input layers, output filter)
@@ -98,7 +110,10 @@ app/schemas/*          Pydantic contracts; validators are the first line of defe
 
 `app/services/llm_service.py` is the exception: it bypasses the wrapper entirely and
 talks to the DeepSeek API with the OpenAI SDK, with no cache, no fallback and no
-ledger entry.
+ledger entry. `app/domain/` is the other structural addition: it exists so the
+`rag` and `agentic` siblings compose in a conductor instead of importing each other.
+Its shared `app/domain/schemas/agent_trace.py` is the reason `rag` response schemas
+can carry the agent's trace without a cross-sibling import.
 
 Dependency factories in `app/dependencies.py` are `lru_cache`d and lazy. They build
 `EstimationCache`, `LLMWrapper`, `UsageLedger`, the OpenAI client, the semantic cache,
@@ -231,6 +246,8 @@ Full step-by-step detail, including state and cost semantics, is in
 | Ingestion jobs, pseudonym mappings | Postgres volume (or `var/estimator.db`) | survives | survives | shared |
 | Estimate idempotency store (`IdempotencyStore`) | process memory, 256 entries FIFO | lost | lost | forked, not shared |
 | Runtime quality toggles | Redis hash `estimator:runtime_config`, `Settings` fallback | survives | survives | shared |
+| Graph checkpoints (`checkpoints`, `checkpoint_writes`, `checkpoint_blobs`) | Postgres volume, created by `AsyncPostgresSaver.setup()` | survives | survives | shared |
+| Graph checkpoints on a laptop/SQLite run | process memory (`MemorySaver`) | lost | lost | per worker |
 | Browser state (`st.session_state`) | Streamlit process | lost | lost on rerun | per session |
 
 Two consequences worth remembering:
@@ -265,10 +282,14 @@ Two consequences worth remembering:
 | `OPENAI_API_KEY` absent, agent route | 503 — the agent needs the Responses API specifically; a DeepSeek-only deployment is valid configuration |
 | OpenAI provider fails, agent route | 502 with a generic body; the loop has no LiteLLM fallback by design (gotcha 91) |
 | Redis unreachable, runtime toggles | `GET /api/v1/config/retrieval` answers from `Settings`; a read failure logs and degrades (gotcha 94) |
+| `DATABASE_URL` is SQLite, or Postgres unreachable, at startup | The graph is compiled with a `MemorySaver`; `POST /v1/estimate/graph` answers `checkpointer: "memory"` and the run is not resumable (gotcha 99) |
+| One component's search fails inside the graph | That component is skipped into `errors`; the run continues and lands `status: "needs_review"` |
+| The task corpus has no `historical_task` chunks | Every component is unbudgeted, the estimate has no references, `status: "needs_review"`; no crash |
+| `OPENAI_API_KEY` absent, agent two-phase routes | 503, same as `/v1/estimate/agent` |
 
-## Session-7 to Session-12 subsystems
+## Session-7 to Session-13 subsystems
 
-Five subsystems were added after Session 6 and are part of the running service:
+Seven subsystems were added after Session 6 and are part of the running service:
 
 - **Embedding + vector store** (specs [010](../specs/010-session-7-embedding-pipeline.md),
   [012](../specs/012-session-8-pgvector-and-search.md)) —
@@ -294,10 +315,12 @@ Five subsystems were added after Session 6 and are part of the running service:
   one-way — retrieval imports from `app/embedding_pipeline`, never the reverse.
 - **Grounded estimation chain** (Session 10 T0B, per-line citations in Session 11)
   — `app/generation/rag/` (the modules beside `retrieval/`), exposed as
-  `POST /v1/estimate/from-transcript` and four `POST /v1/estimate/stages/*`
-  routes. It is the only consumer of query-time retrieval: transcript →
-  `EstimationQuery` → chunks → `<source>` context → `GroundedEstimate` (per-line
-  `grounded` + `sources`) → `verify_citations` → `CitationReport`. Prompts live in
+  `POST /v1/estimate/from-transcript` and six `POST /v1/estimate/stages/*`
+  routes (reformulate, retrieve, assemble, generate, verify, structure). Transcript
+  → `EstimationQuery` → chunks → `<source>` context → `GroundedEstimate` (per-line
+  `grounded` + `sources`) → `verify_citations` → `CitationReport`. It is the
+  *grounded* consumer of query-time retrieval (four others followed in Sessions 12
+  and 13). Prompts live in
   `app/prompts/rag_reformulation/v1/` and `app/prompts/rag_grounded_estimation/v1/`.
   See [data-flows.md](data-flows.md) §11, spec
   [017](../specs/017-session-10-grounded-estimation.md) and spec
@@ -333,6 +356,34 @@ Five subsystems were added after Session 6 and are part of the running service:
   `app/routers/runtime_config_router.py` (`GET/PUT /api/v1/config/retrieval`). The
   toggles read a Redis hash and fall back to `Settings` on any failure, so the API
   still answers without Redis.
+- **Per-task hours consensus** (Session 13, spec
+  [024](../specs/024-session-13-task-corpus-and-hours.md)) —
+  `app/generation/rag/task_hours.py` + `data/task_corpus.json`, generated by
+  `scripts/build_task_corpus.py`. The corpus is a seeded, task-granular set of
+  records ingested under the `historical_task` chunk type in the **same** `chunks`
+  table; `estimate_all` runs a distance-weighted consensus over each task's nearest
+  neighbours and returns no hours when nothing is close enough. Contradicting
+  neighbours become an `HourRange` (`app/generation/rag/quality/synthesis.py`)
+  behind
+  `SYNTHESIS_ENABLED`.
+- **The two-phase agent** (Session 13, spec
+  [025](../specs/025-session-13-agent-live-parity.md)) —
+  `app/domain/agent_estimation.py` composes `app/generation/agentic/` with `rag`'s
+  retrieval and consensus. `POST /v1/estimate/agent/structure` proposes the
+  module→task tree with no hours; `POST /v1/estimate/agent/hours` runs the
+  deterministic consensus first and hands **only** the tasks it could not ground to
+  a recovery loop whose `derive_task_hours` tool reuses the same consensus function.
+  The deterministic counterparts are `POST /v1/estimate/stages/structure` and
+  `POST /v1/estimate/tasks/hours`.
+- **The estimation graph** (Session 13, spec
+  [026](../specs/026-session-13-langgraph-flow.md)) — `app/domain/graph/`, exposed as
+  `POST /v1/estimate/graph`. Five sequential nodes (`extract_requirements` →
+  `classify_components` → `search_budgets` → `generate_estimate` →
+  `validate_and_consolidate`) over a `TypedDict` state with three `operator.add`
+  reducers, a conditional exit on `status`, an `AsyncPostgresSaver` checkpointer
+  (`MemorySaver` fallback, labelled in the response) and one Logfire span per node.
+  The run artifacts (`trace.jsonl`, `graph.mmd`/`.dot`, `run_report.md`) are written
+  by the CLI and the Streamlit tab into `exercises/session-13/`, never by the API.
 
 ### Two database stacks, one URL
 
@@ -392,8 +443,9 @@ citations (one corrective retry) → store → return.
 
 The primitive/composition split survives untouched. `/v1/retrieval/search` still
 returns the evidence and stops, its four configurations and their measured
-precision are unchanged, and the four `POST /v1/estimate/stages/*` routes expose
-each step of the chain one at a time for inspection. What the chain deliberately
+precision are unchanged, and the `POST /v1/estimate/stages/*` routes expose each
+step of the chain one at a time for inspection (four at Session 10; `verify`
+joined in Session 12 and `structure` in Session 13, so there are six today). What the chain deliberately
 does not add: metadata filters, query expansion and multi-index routing (forbidden
 by the Session-10 brief), auth, and a Redis-backed idempotency store
 (`app/generation/rag/idempotency.py` is process-local and dies on restart).

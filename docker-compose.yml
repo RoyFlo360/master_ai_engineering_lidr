@@ -10,6 +10,18 @@
 #
 # Host ports are overridable, defaulting to the usual ones:
 #   API_PORT=8001 STREAMLIT_PORT=8502 docker compose up
+#
+# One image, one build. `api` owns the `build:` block; `streamlit` consumes the same
+# `estimator:local` tag. Both services used to carry `build: .`, which made Compose
+# run the whole Dockerfile — `uv sync` included — once per service and produce two
+# identical 20.6 GB images. Keep `build:` on one service only: with two `build:`
+# entries sharing one tag, BuildKit exports the same layers twice to the same name,
+# and that build sat at `exporting layers` for 16+ minutes with no CPU or disk
+# progress before it was cancelled. Build-time details live in
+# docs/operations.md, "Build time" (spec 028).
+
+x-estimator-image: &estimator-image
+  image: estimator:local
 
 services:
   redis:
@@ -28,7 +40,9 @@ services:
       retries: 5
 
   api:
-    build: .
+    <<: *estimator-image
+    build:
+      context: .
     # Apply pending migrations, then serve. The bind mount makes alembic/ and
     # alembic.ini available; a standalone image copies them explicitly.
     command: >
@@ -78,7 +92,7 @@ services:
     restart: unless-stopped
 
   streamlit:
-    build: .
+    <<: *estimator-image
     command: streamlit run streamlit_app_loader.py
     environment:
       ESTIMATOR_API_BASE_URL: http://api:8000

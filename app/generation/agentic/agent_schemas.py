@@ -15,15 +15,18 @@ Three families:
 
 from __future__ import annotations
 
-import json
-import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+# The trace is a shared contract (Session 12 live): it lives in
+# ``app.domain.schemas.agent_trace`` so ``rag`` response schemas can carry it
+# without importing this sibling. Re-exported here so ``agent_schemas.AgentTrace``
+# keeps working for the loop, the route and the existing tests.
+from app.domain.schemas.agent_trace import AgentStep, AgentTrace  # noqa: F401
+
 Confidence = Literal["low", "medium", "high"]
 
-_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 # --------------------------------------------------------------------------- #
@@ -85,40 +88,9 @@ class ValidateEstimateArgs(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
-# Trace models                                                                #
+# Trace models — re-exported from app.domain.schemas.agent_trace              #
 # --------------------------------------------------------------------------- #
-class AgentStep(BaseModel):
-    """One reason→act→observe step of the loop."""
-
-    step: int = Field(ge=1)
-    reasoning_summary: str | None = None
-    tool: str = Field(description="Name of the invoked tool.")
-    tool_args: dict[str, Any] = Field(description="Arguments the model passed.")
-    observation: str = Field(description="Human-readable summary of the result.")
-
-
-class AgentTrace(BaseModel):
-    """The ordered record of everything the agent did."""
-
-    steps: list[AgentStep] = Field(default_factory=list)
-
-    def render(self) -> str:
-        """Render the ``STEP N`` console format from the statement."""
-        if not self.steps:
-            return "(no tool steps — the agent answered without calling any tool)"
-        blocks: list[str] = []
-        for step in self.steps:
-            reasoning = step.reasoning_summary or "(no reasoning summary emitted)"
-            args = _CONTROL_CHARS.sub(
-                "", json.dumps(step.tool_args, ensure_ascii=False, default=str)
-            )
-            blocks.append(
-                f"STEP {step.step}\n"
-                f"  reasoning:   {reasoning}\n"
-                f"  action:      {step.tool}({args})\n"
-                f"  observation: {step.observation}"
-            )
-        return "\n\n".join(blocks)
+# (AgentStep / AgentTrace are imported at module top; nothing to redefine here.)
 
 
 # --------------------------------------------------------------------------- #
@@ -166,3 +138,76 @@ class AgentRunResult(BaseModel):
     #: Set when the run produced no estimate and the caller deserves a reason: a
     #: transcript outside the software scope, or components the corpus cannot price.
     message: str | None = None
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 — the two-phase agent (structure + hours recovery).              #
+# --------------------------------------------------------------------------- #
+class AgentTaskNode(BaseModel):
+    """One task the structure agent proposes (no hours)."""
+
+    name: str = Field(min_length=1)
+    description: str | None = None
+
+
+class AgentModuleNode(BaseModel):
+    """One module the structure agent proposes, with its tasks."""
+
+    name: str = Field(min_length=1)
+    description: str | None = None
+    tasks: list[AgentTaskNode] = Field(default_factory=list)
+
+
+class AgentStructure(BaseModel):
+    """The structure agent's output: a module -> task tree, no hours, no sources."""
+
+    modules: list[AgentModuleNode] = Field(default_factory=list)
+    confidence: Confidence = "medium"
+    reasoning: str = ""
+
+
+class AgentTaskRef(BaseModel):
+    """One flagged task handed to the hours-recovery agent, with the reason."""
+
+    module: str = Field(min_length=1)
+    task: str = Field(min_length=1)
+    description: str | None = None
+    reason: str = Field(description="Why the deterministic pass flagged this task.")
+
+
+class DeriveTaskHoursNeighbor(BaseModel):
+    """One historical analogue, copied verbatim from a ``search_budgets`` item."""
+
+    estimated_hours: int = Field(ge=0)
+    distance: float = Field(ge=0.0)
+    source_id: int | None = None
+    budget_id: str | None = None
+
+
+class DeriveTaskHoursArgs(BaseModel):
+    """Validated arguments for ``derive_task_hours``."""
+
+    module: str = Field(min_length=1)
+    task: str = Field(min_length=1)
+    neighbors: list[DeriveTaskHoursNeighbor] = Field(
+        description="Historical analogues whose hours anchor this task."
+    )
+
+
+class AgentTaskDerivation(BaseModel):
+    """The hours the recovery agent derived for one flagged task."""
+
+    module: str
+    task: str
+    has_match: bool
+    estimated_hours: int | None = None
+    reliability: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class AgentTaskHoursRun(BaseModel):
+    """Everything a hours-recovery run produces."""
+
+    derivations: list[AgentTaskDerivation] = Field(default_factory=list)
+    trace: AgentTrace
+    iterations: int = Field(ge=0)
+    stopped_reason: Literal["completed", "max_iterations"] = "completed"

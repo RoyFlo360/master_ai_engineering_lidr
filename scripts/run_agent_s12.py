@@ -79,7 +79,7 @@ async def _main_async(args: argparse.Namespace) -> int:
         return 1
 
     system_prompt, final_instruction = render_agent_prompt()
-    transcript = transcript_path.read_text(encoding="utf-8")
+    transcript = transcript_path.read_text(encoding="utf-8-sig")
 
     print(f"transcript : {transcript_path}")
     print(f"model      : {args.model}   effort: {args.effort}")

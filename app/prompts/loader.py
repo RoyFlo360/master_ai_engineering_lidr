@@ -164,3 +164,47 @@ def render_agent_prompt(version: str = "v1") -> tuple[str, str]:
         f"agentic_estimation/{version}/final_instruction.j2"
     ).render()
     return system, final
+
+
+def render_structure_prompt(query) -> tuple[str, str]:
+    """Render the deterministic structure prompts from an ``EstimationQuery`` (S13).
+
+    ``query`` is duck-typed (``summary``/``search_query``/``sector``/
+    ``technologies``) so this module does not import the rag schemas and create a
+    cycle.
+    """
+    context = {
+        "summary": query.summary,
+        "search_query": query.search_query,
+        "sector": getattr(query, "sector", None),
+        "technologies": getattr(query, "technologies", []),
+    }
+    system = _env.get_template("rag_structure/v1/system.j2").render(**context)
+    user = _env.get_template("rag_structure/v1/user.j2").render(**context)
+    return system, user
+
+
+def render_agent_structure_prompt(version: str = "v1") -> tuple[str, str]:
+    """Render the agent's structure system prompt and final instruction (S13)."""
+    system = _env.get_template(f"agentic_structure/{version}/system.j2").render()
+    final = _env.get_template(f"agentic_structure/{version}/final_instruction.j2").render()
+    return system, final
+
+
+def render_agent_hours_recovery_prompt(version: str = "v1") -> tuple[str, str]:
+    """Render the agent's hours-recovery system prompt and final instruction (S13)."""
+    system = _env.get_template(f"agentic_hours_recovery/{version}/system.j2").render()
+    final = _env.get_template(
+        f"agentic_hours_recovery/{version}/final_instruction.j2"
+    ).render()
+    return system, final
+
+def render_graph_system_prompt(stage: str, version: str = "v1") -> str:
+    """Render one graph node's system prompt (Session 13).
+
+    ``stage`` is ``"extract"``, ``"classify"`` or ``"estimate"``; the template
+    lives under ``graph/<version>/<stage>.j2``. The user message is data (the
+    transcript, the requirements, the references) and is built by the node.
+    """
+    return _env.get_template(f"graph/{version}/{stage}.j2").render()
+

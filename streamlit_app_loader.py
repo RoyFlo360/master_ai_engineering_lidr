@@ -163,12 +163,13 @@ def render_metadata(metadata: dict | None) -> None:
 st.set_page_config(page_title="Software Estimator", page_icon="📊")
 st.title("Software Estimator")
 
-typed_tab, session_tab, rag_tab, agent_tab = st.tabs(
+typed_tab, session_tab, rag_tab, agent_tab, graph_tab = st.tabs(
     [
         "Typed estimation",
         "Conversational session",
         "Grounded RAG (line citations)",
         "Agentic estimate (manual loop)",
+        "Estimation graph (LangGraph)",
     ]
 )
 
@@ -364,6 +365,15 @@ with agent_tab:
     from streamlit_agent_tab import render_agent_tab
 
     render_agent_tab(base_url=API_BASE_URL)
+
+
+# --- tab 5: the estimation graph (Session 13) -------------------------------
+
+with graph_tab:
+    # Same rule again: widget calls live inside render_graph_tab.
+    from streamlit_graph_tab import render_graph_tab
+
+    render_graph_tab(base_url=API_BASE_URL)
 
 
 # --- sidebar ----------------------------------------------------------------

@@ -4,7 +4,7 @@ AI Engineering Master con Lidr
 A FastAPI service that turns a meeting transcription — or a typed project brief —
 into a software project estimation, with three Streamlit clients:
 
-- `streamlit_app_loader.py` — the client `docker compose` runs. Four tabs: the typed
+- `streamlit_app_loader.py` — the client `docker compose` runs. Five tabs: the typed
   `POST /api/v1/new-estimate` form (project type, detail level and output format drive
   a versioned prompt, with tokens/cost/running totals in the sidebar), a
   **Conversational session** tab over the `/sessions` endpoints (multi-turn, PDF/DOCX
@@ -13,7 +13,10 @@ into a software project estimation, with three Streamlit clients:
   evidence, per-line sources and the citation report (its body lives in
   `streamlit_rag_tab.py`) — and an **Agentic estimate (manual loop)** tab over
   `POST /v1/estimate/agent`, which renders the estimate, the `STEP N` trace and the
-  token/cost line (body in `streamlit_agent_tab.py`).
+  token/cost line (body in `streamlit_agent_tab.py`) — and an **Estimation graph
+  (LangGraph)** tab over `POST /v1/estimate/graph`, which renders the estimate, the
+  node trace and the Mermaid graph and writes the run bundle to
+  `exercises/session-13/` (body in `streamlit_graph_tab.py`).
 - `streamlit_app.py` — streams the answer token by token over SSE and tracks
   token usage and cost in the sidebar.
 - `streamlit_app_estimation_api.py` — waits for the full JSON response, then shows
@@ -31,7 +34,7 @@ its settings validation without one.
 ```shell
 uv sync                                # create/refresh .venv from uv.lock
 uv run uvicorn app.main:app --reload   # API on http://localhost:8000
-uv run streamlit run streamlit_app_loader.py          # four-tab client (typed + session + grounded RAG + agent), the one compose runs
+uv run streamlit run streamlit_app_loader.py          # five-tab client (typed + session + grounded RAG + agent + graph), the one compose runs
 uv run streamlit run streamlit_app.py                 # streaming client on :8501
 uv run streamlit run streamlit_app_estimation_api.py  # JSON client, also :8501
 uv lock --check                        # is uv.lock still in step with pyproject.toml?
@@ -48,7 +51,7 @@ reads that path, not a `config.toml` at the repository root.
 ## Running the whole stack with Docker
 
 `docker-compose.yml` builds one image and runs Redis, the API and the Streamlit client
-(`streamlit_app_loader.py`, the four-tab client):
+(`streamlit_app_loader.py`, the five-tab client):
 
 ```shell
 docker compose up --build      # build and start in the foreground (Ctrl-C stops it)
@@ -86,6 +89,13 @@ docker compose up -d redis     # just Redis on localhost:6379, for local (non-Do
 - Both containers poll for file changes (`WATCHFILES_FORCE_POLLING` for uvicorn,
   `STREAMLIT_SERVER_FILE_WATCHER_TYPE=poll` for Streamlit), because Windows bind mounts
   do not emit inotify events.
+- **Build time**: `api` and `streamlit` share one `estimator:local` image, so the
+  Dockerfile is built once, and the ~6.4 GB uv wheel cache lives in a BuildKit cache
+  mount instead of inside the image — a lockfile change reuses the downloaded wheels
+  instead of re-fetching torch/CUDA. An app-code-only edit triggers no `uv sync` at
+  all. See spec 028 and `docs/operations.md` → *Build time* for the measurements, the
+  `docker builder prune --filter type=exec.cachemount` reset, and the remaining CUDA
+  cost.
 
 ## The API
 
@@ -107,6 +117,20 @@ docker compose up -d redis     # just Redis on localhost:6379, for local (non-Do
 - `POST /v1/estimate/from-transcript` — a meeting transcript in, a grounded estimate
   with per-claim citations out; `grounded=false` means the corpus had no analogue and
   the model was never called.
+- `POST /v1/estimate/agent` — the hand-written agent (Session 12): a transcript in,
+  the estimate plus the `STEP N` trace, the iteration count and the cost out.
+- `POST /v1/estimate/stages/structure` and `POST /v1/estimate/tasks/hours` — the
+  deterministic wizard (Session 13): a brief becomes a module→task tree, then each
+  task gets hours from the historical-task corpus.
+- `POST /v1/estimate/agent/structure` and `POST /v1/estimate/agent/hours` — the same
+  two phases with the agent doing the deciding; `/hours` runs the deterministic
+  consensus first and re-searches only the tasks it could not ground.
+- `POST /v1/estimate/graph` — the estimation flow as a LangGraph graph (Session 13):
+  five nodes over a typed state, per-run checkpointing, and a response carrying the
+  `status`, the per-node trace and the Mermaid topology.
+- `POST /v1/retrieval/search`, `POST /embeddings/ingest`, `/embeddings/index/*` and
+  `GET/PUT /api/v1/config/retrieval` — the retrieval, corpus and runtime-toggle
+  surfaces, documented in their own sections below.
 - `GET /health`, `GET /docs`.
 
 ### POST /api/v1/new-estimate
@@ -496,6 +520,48 @@ Session-9 change — the query bound, 2,000 → 20,000 characters (`MAX_QUERY_CH
 [spec 014](specs/014-session-9-prework-trace.md) and
 [spec 017](specs/017-session-10-grounded-estimation.md).
 
+## Session 13 — the estimation flow as a LangGraph graph
+
+Session 12's loop is a `while` over the Responses API. Session 13 makes the same flow
+an explicit graph inside the service: five typed nodes, a shared state with
+accumulator reducers, a Postgres checkpointer, and one Logfire span per node. The
+external contract does not change — transcript in, estimate plus `status` out.
+
+```
+START → extract_requirements → classify_components → search_budgets
+      → generate_estimate → validate_and_consolidate → (conditional) → END
+```
+
+```shell
+curl -s localhost:8000/v1/estimate/graph -H 'content-type: application/json' \
+  -d '{"transcript": "...at least 100 characters...", "estimation_id": "demo-1"}'
+# -> {"estimation_id": "demo-1", "checkpointer": "postgres", "status": "validated",
+#     "estimate": {...}, "node_events": [...], "graph_mermaid": "flowchart TD...",
+#     "duration_ms": 8421}
+```
+
+- **The substrate it stands on.** Per-task hours need a task-granular corpus, so
+  `scripts/build_task_corpus.py` generates `data/task_corpus.json` (14 budgets →
+  155 tasks, seeded and deterministic) and ingests it as `historical_task` chunks in
+  the same `chunks` table. `app/generation/rag/task_hours.py` turns each task's nearest
+  neighbours into hours by distance-weighted consensus; when the neighbours disagree,
+  `quality/synthesis.py` reports an `HourRange` instead of a false point.
+- **Hours, not engineer-days.** The product's unit is hours (`total_hours` on the
+  grounded estimate), so the graph speaks hours throughout.
+- **The trace survives without a token.** Each node appends a `NodeEvent` to the
+  `events` accumulator, so `trace.jsonl` and the UI work whether or not Logfire is
+  configured.
+- **The deliverable.** `scripts/run_graph_s13.py` runs the graph and writes a bundle
+  into `exercises/session-13/runs/`: `logs.txt`, `run_state.json`, `trace.jsonl`,
+  `graph.mmd`, `graph.dot`, `run_path.mmd`, `run_report.md`, `checkpoint.txt`. The
+  fifth Streamlit tab (**Estimation graph (LangGraph)**) does the same.
+
+See [`session13_report.md`](session13_report.md) and specs
+[024](specs/024-session-13-task-corpus-and-hours.md),
+[025](specs/025-session-13-agent-live-parity.md),
+[026](specs/026-session-13-langgraph-flow.md),
+[027](specs/027-session-13-graph-ui-and-artifacts.md).
+
 ### Test transcripts for the grounded-estimation tab
 
 The five briefs below are the golden generation set
@@ -659,7 +725,7 @@ and a plain `uvicorn` run need no database — but the vector endpoints are
 Postgres-only and return a generic 500 on SQLite.
 
 ```shell
-uv run alembic upgrade head          # creates all four tables on Postgres
+uv run alembic upgrade head          # four application tables on Postgres (the graph checkpointer adds its own three)
 uv run python -m app.ingestion.architecture   # CAG vs RAG decision, for Proyecto 2
 ```
 
@@ -809,11 +875,22 @@ Settings are read from `.env` via `app/config.py`:
 - `BOSS_MAX_ITERATIONS` — max actor+critic rounds before the Boss synthesizes.
 - `EMBEDDING_MODEL` / `SEMANTIC_CACHE_THRESHOLD` / `SEMANTIC_CACHE_TTL` /
   `SEMANTIC_CACHE_LOG_ONLY` — the semantic cache. It needs `OPENAI_API_KEY` for
-  embeddings **and** a Redis with RediSearch (e.g. `redis/redis-stack`). On vanilla
-  `redis:7-alpine` — which `docker-compose.yml` uses — the RediSearch check runs
-  before the embedding client is built, so the cache is disabled immediately
+  embeddings **and** a Redis with RediSearch (compose ships `redis/redis-stack`, which
+  has it; a vanilla `redis:7-alpine` would not). The RediSearch check runs before the
+  embedding client is built, so a Redis without it disables the cache immediately
   instead of stalling the first request on an OpenAI round-trip.
 - `LLM_TIMEOUT` / `LLM_RETRIES`.
+- `AGENT_MODEL` / `AGENT_REASONING_EFFORT` / `AGENT_MAX_ITERATIONS` /
+  `AGENT_SEARCH_TOP_K` / `AGENT_SEARCH_DISTANCE_THRESHOLD` — Session 12's agent. The
+  model drives the raw Responses API, so it needs `OPENAI_API_KEY`.
+- `TASK_HOURS_TOP_K` / `TASK_HOURS_DISTANCE_THRESHOLD` /
+  `TASK_HOURS_CONTRADICTION_THRESHOLD` / `TASK_HOURS_LOW_RELIABILITY` — Session 13's
+  per-task consensus: how many neighbours, how close they must be, when they count as
+  contradicting, and how low reliability has to fall before the agent re-searches.
+- `GRAPH_EXTRACTION_MODEL` / `GRAPH_GENERATION_MODEL` / `LOGFIRE_SERVICE_NAME` —
+  Session 13's graph. Both model ids are in `MODEL_COSTS`. Logfire exports only when
+  `LOGFIRE_TOKEN` is set; without it the spans still run locally and the exported
+  `trace.jsonl` still carries the run.
 
 Prices per model live in `MODEL_COSTS` in `app/services/llm_wrapper.py`. A model
 missing from that table is reported as `$0.000000` and logged as
@@ -876,7 +953,7 @@ uv run pytest tests/test_llm_service.py -v
 uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost_after_the_tokens" -v
 ```
 
-Measured today: **1210 passed, 24 skipped** — the skips are the opt-in Postgres
+Measured today: **1322 passed, 24 skipped** — the skips are the opt-in Postgres
 tests (set `TEST_DATABASE_URL` to run them; they need a live database).
 
 The suite is hermetic: settings are built in-process (`_env_file=None`), both provider

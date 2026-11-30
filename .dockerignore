@@ -1,10 +1,38 @@
-# Keep host state and secrets out of the image.
+# Keep host state, secrets and artefacts out of the image and out of the build
+# context. Nothing below is COPYed by the Dockerfile, and the compose bind mount
+# supplies all of it at run time anyway — so these lines change no behaviour; they
+# stop the daemon from uploading and hashing it on every build.
+#
+# If a future Dockerfile COPYs any of these trees, delete its line in the same
+# change. docs/operations.md ("Build time") says the same thing.
+
+# Host state and secrets
 .env
 .venv/
 .git/
 .gitignore
 .codewhale/
+
+# Python caches and build leftovers
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+
+# Local run artefacts and generated trees
+var/
+mutants/
+.logfire/
+*.log
+.DS_Store
+Thumbs.db
+
+# Never in the image: the bind mount serves them and the suite runs from them
+tests/
+docs/
+specs/
+rules/
+evals/
+exercises/
+examples/

@@ -27,6 +27,20 @@ except ImportError:  # pragma: no cover - every supported SQLAlchemy provides it
 # The structural chunker emits one chunk per budget component; the vocabulary is
 # queryable thanks to the index on ``chunk_type`` (live-session filters).
 BUDGET_COMPONENT = "budget_component"
+# Session 13: the task-level corpus (scripts/build_task_corpus.py) ingests one
+# chunk per historical TASK under this type. Same table, same index; only the
+# chunk_type predicate distinguishes it from a budget component.
+HISTORICAL_TASK = "historical_task"
+
+
+def chunk_type_for_document_type(document_type: str) -> str:
+    """The ``chunks.chunk_type`` a document of this type is ingested under.
+
+    The task corpus is generated with ``document_type='historical_task_breakdown'``
+    (``scripts/build_task_corpus.py``); everything else stays a budget component,
+    which is the pre-Session-13 default.
+    """
+    return HISTORICAL_TASK if document_type.startswith("historical_task") else BUDGET_COMPONENT
 
 #: Text-search configuration for the lexical branch (Session 10).
 #:
@@ -79,6 +93,7 @@ class ChunkStore:
         document_type: str,
         doc_metadata: dict,
         embedded_chunks: list[EmbeddedChunk],
+        chunk_type: str = BUDGET_COMPONENT,
     ) -> int:
         """Insert the document row plus all its chunk rows.
 
@@ -86,6 +101,9 @@ class ChunkStore:
         anything lands. ``flush()`` assigns ``document.id`` without committing,
         which is what lets the chunk rows carry the foreign key inside the same
         transaction.
+
+        ``chunk_type`` defaults to ``BUDGET_COMPONENT`` (the pre-Session-13
+        behaviour); the task-corpus ingest path passes ``HISTORICAL_TASK``.
         """
         document = DocumentRow(
             source_path=source_path,
@@ -98,7 +116,7 @@ class ChunkStore:
         session.add_all(
             ChunkRow(
                 document_id=document.id,
-                chunk_type=BUDGET_COMPONENT,
+                chunk_type=chunk_type,
                 content=chunk.text,
                 embedding=chunk.embedding,
                 metadata_=chunk.metadata,
@@ -114,6 +132,7 @@ class ChunkStore:
         query_vector: list[float],
         k: int,
         distance_threshold: float | None = None,
+        chunk_types: list[str] | None = None,
     ) -> list[Row]:
         """k nearest chunks by cosine distance (``<=>``) through the HNSW index.
 
@@ -152,11 +171,20 @@ class ChunkStore:
             # Filter on the expression, not the SELECT alias: Postgres does not
             # allow an output alias in WHERE.
             stmt = stmt.where(distance <= distance_threshold)
+        if chunk_types:
+            # Session 13: restrict to a chunk-type vocabulary (e.g. only
+            # ``historical_task``). ``None`` keeps the pre-change query exactly.
+            stmt = stmt.where(ChunkRow.chunk_type.in_(chunk_types))
         stmt = stmt.order_by(distance).limit(k)
         return list((await session.execute(stmt)).all())
 
     async def search_lexical(
-        self, session: AsyncSession, *, query_text: str, top_k: int = 50
+        self,
+        session: AsyncSession,
+        *,
+        query_text: str,
+        top_k: int = 50,
+        chunk_types: list[str] | None = None,
     ) -> list[Row]:
         """Full-text search over ``chunks.content`` through the GIN index.
 
@@ -200,4 +228,6 @@ class ChunkStore:
             .order_by(rank.desc())
             .limit(top_k)
         )
+        if chunk_types:
+            stmt = stmt.where(ChunkRow.chunk_type.in_(chunk_types))
         return list((await session.execute(stmt)).all())

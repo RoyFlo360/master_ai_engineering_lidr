@@ -245,3 +245,184 @@ async def run_estimation_agent(
         usage=usage,
         message=message,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 — the two-phase agent (structure proposal + hours recovery).     #
+# --------------------------------------------------------------------------- #
+def _reasoning_kwargs(model: str, effort: str) -> dict[str, Any] | None:
+    """Reasoning kwargs for gpt-5-family models; ``None`` for plain chat models."""
+    if model.lower().startswith("gpt-5"):
+        return {"effort": effort, "summary": "auto"}
+    return None
+
+
+async def run_structure_agent(
+    brief: str,
+    *,
+    client: Any,
+    model: str,
+    reasoning_effort: str = "medium",
+    persona: str | None = None,
+) -> tuple[Any, AgentTrace]:
+    """Phase 1 — propose a module -> task structure from a project brief.
+
+    A single structured call: the structure needs no retrieval, so there are no
+    tools and the trace is empty. Returns ``(AgentStructure, AgentTrace())``.
+    """
+    from app.prompts.loader import render_agent_structure_prompt
+
+    system, final = render_agent_structure_prompt()
+    inputs: list[dict[str, Any]] = [{"role": "user", "content": brief}]
+    if persona:
+        inputs.append({"role": "user", "content": persona})
+    inputs.append({"role": "user", "content": final})
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "instructions": system,
+        "input": inputs,
+        "text_format": _agent_structure_type(),
+        "store": True,
+    }
+    reasoning = _reasoning_kwargs(model, reasoning_effort)
+    if reasoning is not None:
+        kwargs["reasoning"] = reasoning
+    response = await client.responses.parse(**kwargs)
+    structure = response.output_parsed
+    log.info("agent_structure_done", model=model, modules=len(getattr(structure, "modules", [])))
+    return structure, AgentTrace()
+
+
+def _agent_structure_type():
+    from app.generation.agentic.agent_schemas import AgentStructure
+
+    return AgentStructure
+
+
+async def run_task_hours_recovery_agent(
+    flagged: list[Any],
+    *,
+    client: Any,
+    model: str,
+    reasoning_effort: str = "medium",
+    max_iterations: int = 10,
+    retrieval_backend: RetrievalBackend | None = None,
+    consensus_fn: Any,
+    persona: str | None = None,
+) -> Any:
+    """Phase 2 — recover hours for flagged tasks with search + derive tools.
+
+    The agent decides what to search; the injected ``consensus_fn`` does the
+    arithmetic. Derivations are collected from the ``derive_task_hours`` tool
+    results, so no terminal parse is needed.
+    """
+    import json
+
+    from app.generation.agentic.agent_schemas import AgentTaskDerivation, AgentTaskHoursRun
+    from app.generation.agentic.agent_tools import TOOL_SCHEMAS_RECOVERY, dispatch_recovery_tool
+    from app.prompts.loader import render_agent_hours_recovery_prompt
+
+    backend = retrieval_backend or default_retrieval_backend
+    system, final = render_agent_hours_recovery_prompt()
+    payload = [
+        {"module": t.module, "task": t.task, "description": t.description, "reason": t.reason}
+        for t in flagged
+    ]
+    opening = (
+        "These tasks could not be grounded deterministically. Search for analogues "
+        "and derive hours for each:\n" + json.dumps(payload, ensure_ascii=False)
+    )
+    if persona:
+        opening += "\n\nOperator instructions: " + persona
+    opening += "\n\n" + final
+
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "instructions": system,
+        "input": [{"role": "user", "content": opening}],
+        "tools": TOOL_SCHEMAS_RECOVERY,
+        "store": True,
+    }
+    reasoning = _reasoning_kwargs(model, reasoning_effort)
+    if reasoning is not None:
+        kwargs["reasoning"] = reasoning
+    response = await client.responses.create(**kwargs)
+
+    trace = AgentTrace()
+    derivations: list[AgentTaskDerivation] = []
+    iterations = 1
+    stopped_reason = "completed"
+    step_no = 0
+
+    while True:
+        calls = _function_calls(getattr(response, "output", []) or [])
+        if not calls:
+            break
+        if iterations >= max_iterations:
+            stopped_reason = "max_iterations"
+            break
+        reasoning_summary = _reasoning_summary(response.output)
+        first_step = step_no + 1
+        tool_outputs: list[dict[str, Any]] = []
+        for call in calls:
+            step_no += 1
+            step_reasoning = (
+                reasoning_summary
+                if step_no == first_step
+                else f"(parallel tool call in the same turn as STEP {first_step})"
+            )
+            name = getattr(call, "name", "unknown")
+            try:
+                raw_args = json.loads(call.arguments)
+            except (json.JSONDecodeError, TypeError) as exc:
+                raw_args = {}
+                result: dict[str, Any] = {"error": f"arguments were not valid JSON: {exc}"}
+            else:
+                try:
+                    result = await dispatch_recovery_tool(
+                        name, raw_args, backend=backend, consensus_fn=consensus_fn
+                    )
+                except Exception as exc:  # noqa: BLE001 - surface to the model, do not crash
+                    log.warning("agent_recovery_tool_error", tool=name, error=str(exc)[:200])
+                    result = {"error": f"{type(exc).__name__}: {exc}"}
+            if name == "derive_task_hours" and result.get("module") is not None:
+                derivations.append(
+                    AgentTaskDerivation(
+                        module=result["module"],
+                        task=result["task"],
+                        has_match=bool(result.get("has_match")),
+                        estimated_hours=result.get("estimated_hours"),
+                        reliability=result.get("reliability"),
+                    )
+                )
+            observation = result.get("summary") or result.get("error") or json.dumps(result)[:200]
+            trace.steps.append(
+                AgentStep(
+                    step=step_no,
+                    reasoning_summary=step_reasoning,
+                    tool=name,
+                    tool_args=raw_args,
+                    observation=observation,
+                )
+            )
+            tool_outputs.append(
+                {"type": "function_call_output", "call_id": call.call_id, "output": json.dumps(result)}
+            )
+        chained: dict[str, Any] = {
+            "model": model,
+            "previous_response_id": response.id,
+            "input": tool_outputs,
+            "tools": TOOL_SCHEMAS_RECOVERY,
+            "store": True,
+        }
+        if reasoning is not None:
+            chained["reasoning"] = reasoning
+        response = await client.responses.create(**chained)
+        iterations += 1
+
+    return AgentTaskHoursRun(
+        derivations=derivations,
+        trace=trace,
+        iterations=iterations,
+        stopped_reason=stopped_reason,
+    )

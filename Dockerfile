@@ -1,5 +1,8 @@
+# syntax=docker/dockerfile:1.7
 # One image for both services: the API and the Streamlit client run the same code
-# with different commands (see docker-compose.yml).
+# with different commands (see docker-compose.yml). The syntax line above is what
+# makes `RUN --mount=type=cache` work; without BuildKit the cache mount is ignored
+# and the build falls back to the old behaviour (see docs/operations.md, "Build time").
 FROM python:3.14-slim
 
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -16,7 +19,15 @@ WORKDIR /srv/app
 # The project itself is not installed: nothing imports it, and at run time the
 # source is bind-mounted over /srv/app anyway.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project
+# The uv cache lives in a BuildKit cache mount, not in the layer. Two consequences,
+# both measured (spec 028): the ~6.4 GB of downloaded wheels no longer end up inside
+# the image (the dependency layer was 13.6 GB, of which 6.4 GB was exactly this
+# cache), and a rebuild after a lockfile change reuses those wheels instead of
+# re-fetching the torch/CUDA stack from PyPI. Measured here: `uv sync` went from
+# 10m41s of downloads to 31.7s with none, and an app-code-only rebuild takes ~8s.
+# Add `,sharing=locked` only if two builds ever run concurrently against this cache.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
 
 COPY app/ ./app/
 COPY streamlit_app.py streamlit_app_estimation_api.py ./

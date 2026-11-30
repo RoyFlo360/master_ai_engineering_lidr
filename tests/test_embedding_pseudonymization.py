@@ -295,9 +295,17 @@ class RecordingStore:
         return None
 
     async def persist_document_with_chunks(
-        self, session, *, source_path, document_type, doc_metadata, embedded_chunks
+        self,
+        session,
+        *,
+        source_path,
+        document_type,
+        doc_metadata,
+        embedded_chunks,
+        chunk_type=None,
     ) -> int:
         self.written = list(embedded_chunks)
+        self.chunk_type = chunk_type
         return 1
 
 

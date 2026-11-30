@@ -1,0 +1,15 @@
+<brief_summary>
+{{ summary }}
+</brief_summary>
+
+<search_query>
+{{ search_query }}
+</search_query>
+{% if technologies %}
+<technologies>{{ technologies | join(", ") }}</technologies>
+{% endif %}
+{% if sector %}
+<sector>{{ sector }}</sector>
+{% endif %}
+
+Decompose this project into the module -> task structure described in your instructions. Return only what the brief supports.

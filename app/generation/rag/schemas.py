@@ -36,6 +36,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.domain.schemas.agent_trace import AgentTrace
 from app.generation.rag.validation import CitationReport
 
 #: Bounds. Kept as module constants so tests and the router agree.
@@ -330,3 +331,163 @@ class StageEnvelope(BaseModel):
     """Common shape for the four stateless stage endpoints."""
     stage: Literal["reformulate", "retrieve", "assemble", "generate"]
     latency_ms: int = Field(ge=0)
+
+
+# ---------------------------------------------------------------------------
+# Session 13 — the estimation wizard (Session 12-live parity).
+#
+# The deterministic wizard and the two-phase agent share these contracts. Hours
+# are the unit (the product contract), never engineer-days. A structure-only tree
+# has no hours yet, so it is a separate model from ``GroundedEstimate`` — whose
+# ``total_hours`` and per-module ``estimated_hours`` are required ints.
+# ---------------------------------------------------------------------------
+
+Confidence = Literal["low", "medium", "high"]
+
+
+class HourRange(BaseModel):
+    """A contradicting-historical-hours range (the synthesis output)."""
+
+    low: int = Field(ge=0)
+    high: int = Field(ge=0)
+    point: int | None = Field(default=None, ge=0)
+    reason: str
+
+
+class TaskItem(BaseModel):
+    """One task in a proposed module→task structure (no hours yet)."""
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    description: str | None = None
+    grounded: bool = Field(
+        default=False,
+        description="True once a per-task hours pass grounded this task; False in a "
+        "structure-only proposal.",
+    )
+    sources: list[SourceReference] = Field(default_factory=list)
+
+
+class WorkModule(BaseModel):
+    """A functional module the structure proposes, with its tasks."""
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    description: str | None = None
+    tasks: list[TaskItem] = Field(default_factory=list)
+
+
+class StructureEstimate(BaseModel):
+    """A module→task structure, no hours. Tool output only."""
+
+    summary: str = Field(min_length=1, max_length=MAX_SUMMARY_CHARS)
+    modules: list[WorkModule] = Field(default_factory=list)
+    confidence: Confidence = "medium"
+    reasoning: str | None = None
+
+
+class GenerateResult(BaseModel):
+    """Response of the structure phase (deterministic /stages/structure and /agent/structure)."""
+
+    estimate: StructureEstimate
+    agent_trace: AgentTrace | None = Field(
+        default=None,
+        description="The agent's reason→act→observe trace when the structure was "
+        "proposed by the agent; None on the deterministic path.",
+    )
+
+
+class TaskNeighbor(BaseModel):
+    """One historical analog the per-task consensus weighted."""
+
+    chunk_id: int
+    budget_id: str | None = None
+    estimated_hours: int = Field(ge=0)
+    distance: float = Field(ge=0.0)
+
+
+class TaskHoursEstimate(BaseModel):
+    """Per-task hours from the distance-weighted consensus."""
+
+    module: str
+    task: str
+    description: str | None = None
+    estimated_hours: int | None = Field(
+        default=None,
+        description="None when no historical analog was under the distance threshold "
+        "(``has_match=False``); never an invented 0.",
+    )
+    reliability: float | None = Field(default=None, ge=0.0, le=1.0)
+    has_match: bool = False
+    hours_range: HourRange | None = None
+    neighbors: list[TaskNeighbor] = Field(default_factory=list)
+
+
+class TaskInput(BaseModel):
+    """A task submitted for per-task hours."""
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    description: str | None = None
+
+
+class TaskHoursModuleInput(BaseModel):
+    """One module with its tasks, submitted to /tasks/hours or /agent/hours."""
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    description: str | None = None
+    tasks: list[TaskInput] = Field(min_length=1)
+
+
+class TaskHoursResult(BaseModel):
+    """Response of the hours phase, in submitted order."""
+
+    tasks: list[TaskHoursEstimate] = Field(default_factory=list)
+    agent_trace: AgentTrace | None = Field(
+        default=None,
+        description="The agent's recovery trace when it re-searched flagged tasks; "
+        "None on the deterministic path, an empty trace when nothing was flagged.",
+    )
+
+
+class StructureRequest(BaseModel):
+    """Body of ``POST /v1/estimate/stages/structure``."""
+
+    model_config = {"extra": "forbid"}
+
+    query: EstimationQuery
+
+
+class TaskHoursRequest(BaseModel):
+    """Body of ``POST /v1/estimate/tasks/hours``."""
+
+    model_config = {"extra": "forbid"}
+
+    modules: list[TaskHoursModuleInput] = Field(min_length=1)
+    search_top_k: int | None = Field(default=None, ge=1, le=50)
+    search_distance_threshold: float | None = Field(default=None, ge=0.0, le=2.0)
+
+
+AgentReasoningEffort = Literal["minimal", "low", "medium", "high"]
+
+
+class AgentStructureRequest(BaseModel):
+    """Body of ``POST /v1/estimate/agent/structure``."""
+
+    model_config = {"extra": "forbid"}
+
+    query: EstimationQuery
+    model: str | None = None
+    reasoning_effort: AgentReasoningEffort | None = None
+    persona: str | None = Field(default=None, max_length=2_000)
+
+
+class AgentHoursRequest(BaseModel):
+    """Body of ``POST /v1/estimate/agent/hours``."""
+
+    model_config = {"extra": "forbid"}
+
+    modules: list[TaskHoursModuleInput] = Field(min_length=1)
+    model: str | None = None
+    reasoning_effort: AgentReasoningEffort | None = None
+    max_iterations: int | None = Field(default=None, ge=1, le=20)
+    search_top_k: int | None = Field(default=None, ge=1, le=30)
+    search_distance_threshold: float | None = Field(default=None, ge=0.0, le=2.0)
+    persona: str | None = Field(default=None, max_length=2_000)

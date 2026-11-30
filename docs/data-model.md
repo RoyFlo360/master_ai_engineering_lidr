@@ -522,3 +522,21 @@ RetrievalConfigUpdate{hallucination_gate_enabled, augmentation_enabled,
 No new tables: the corpus index reuses `documents` / `chunks` / `ingestion_jobs`, and
 the toggles live in the Redis hash `estimator:runtime_config` — not in Postgres, and
 not in `Settings`, which stays the default.
+
+## Session 13 shapes
+
+- **`EstimationState`** (`app/domain/graph/state.py`) — the graph's shared
+  `TypedDict` (`total=False`). Accumulator fields carry `Annotated[...,
+  operator.add]`: `budget_matches` (`BudgetMatch`), `errors` (`list[str]`) and
+  `events` (`NodeEvent`). `NodeEvent` is `{node, label, message}`.
+- **Node LLM models** (`app/domain/graph/schemas.py`) — `RequirementsExtraction`,
+  `ComponentClassification`, `ConsolidatedEstimate` (hours, not days;
+  `estimated_hours: int | null`, `total_hours: int | null`).
+- **`GraphEstimateRequest` / `GraphEstimateResponse`**
+  (`app/domain/schemas/graph_estimation.py`) — request `{transcript 100–50,000,
+  estimation_id? (≤128)}`; response `{estimation_id, checkpointer, status,
+  estimate, requirements, components, budget_matches, errors, node_events,
+  graph_mermaid, duration_ms}`.
+- **`TaskHoursEstimate` / `TaskHoursResult` / `HourRange`**
+  (`app/generation/rag/schemas.py`) — the per-task consensus output; hours are
+  `int | null` and `None` means no analogue (never an invented 0).

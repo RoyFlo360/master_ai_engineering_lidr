@@ -143,10 +143,31 @@ class Settings(BaseSettings):
     AUGMENTATION_ENABLED: bool = True
     AUGMENTATION_COMPRESS: bool = True
     AUGMENTATION_REORDER: bool = True
-    # Two-stage hours synthesis on contradicting sources. DECLARED AND INERT:
-    # synthesis is not built this session (gotcha 89). The key exists so the runtime
-    # toggle layer is complete and the next session flips a switch, not a schema.
+    # Two-stage hours synthesis on contradicting sources. Consumed by
+    # ``task_hours.estimate_all`` (spec 024): when on, a task whose neighbours
+    # disagree by more than TASK_HOURS_CONTRADICTION_THRESHOLD reports an HourRange
+    # instead of a false point. Also a runtime toggle in BOOLEAN_KEYS.
     SYNTHESIS_ENABLED: bool = False
+
+    # Session 13 — per-task hours consensus over the historical-task corpus.
+    # The distance floor is looser than the grounded chain's 0.65 on purpose: a
+    # per-task query is short and the corpus is task-granular, so a strict floor
+    # would starve most tasks. The contradiction threshold is a coefficient of
+    # variation: above it the neighbours disagree enough to report a range.
+    TASK_HOURS_TOP_K: int = Field(default=5, ge=1, le=50)
+    TASK_HOURS_DISTANCE_THRESHOLD: float = Field(default=0.65, ge=0.0, le=2.0)
+    TASK_HOURS_CONTRADICTION_THRESHOLD: float = Field(default=0.35, ge=0.0, le=1.0)
+    # Reliability below which a grounded task is worth an agent recovery search.
+    TASK_HOURS_LOW_RELIABILITY: float = Field(default=0.35, ge=0.0, le=1.0)
+
+    # Session 13 — the LangGraph estimation graph + Logfire observability.
+    # Both models are in ``MODEL_COSTS`` (llm_wrapper). Extraction/classification
+    # are simple structured calls a small model handles; consolidation must fill
+    # a numeric field reliably, so it defaults to the stronger gpt-4o.
+    GRAPH_EXTRACTION_MODEL: str = "gpt-4o-mini"
+    GRAPH_GENERATION_MODEL: str = "gpt-4o"
+    # Logfire service name. No LOGFIRE_TOKEN => spans run locally, export nothing.
+    LOGFIRE_SERVICE_NAME: str = "estimator"
 
     # Session 7 (extension) — data ingestion: catalog, cleaning, PII, persistence.
     # Paths are resolved from the project root, never from the process working

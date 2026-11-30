@@ -48,7 +48,7 @@ log the cause.
 | `source_path` | 512 characters, no control characters, no surrounding whitespace | `IngestRequest` |
 | `document_type` | 50 characters | `IngestRequest` |
 | Search `query` | 20,000 characters (raised from 2,000 in Session 9) | `SearchRequest` |
-| Search `k` | 1â€“50 | `SearchRequest` |
+| Search `k` | 1–50 | `SearchRequest` |
 | Structured fields | per-field maxima in the schemas | Pydantic |
 
 Rules: a new free-text input needs an explicit maximum at the schema or form layer. A
