@@ -214,8 +214,12 @@ behaviour on a Linux daemon, where the bind-mount and NTFS conditions differ.
 - If the project moves to CI, add a registry cache (`--cache-to
   type=registry,mode=max`) so a clean runner gets the same benefit as this
   machine's local cache mount.
-- **Reclaim 41 GB**: the superseded `master_ai_engineering_lidr-api:latest` and
-  `master_ai_engineering_lidr-streamlit:latest` images (20.6 GB each) are no longer
-  referenced by `docker-compose.yml`. `docker rmi master_ai_engineering_lidr-api:latest
-  master_ai_engineering_lidr-streamlit:latest` removes them once nothing else uses
-  them.
+- **Superseded images removed 2026-11-30.** `master_ai_engineering_lidr-api:latest`
+  and `master_ai_engineering_lidr-streamlit:latest` were deleted with `docker rmi`
+  once no container or compose service referenced them. **Measured reclaim:
+  10.17 GB, not the 41 GB a naive sum of their two 20.6 GB sizes suggests** — Docker
+  deduplicates layers, so the two old images shared nearly all of their content with
+  each other and with `estimator:local`; only the unique old dependency layer (the
+  one carrying the uv cache) was actually freed. `docker system df` went from
+  22.54 GB to 12.37 GB of images. Do not repeat that arithmetic: two tags of the
+  same build never double the disk they occupy.
