@@ -636,19 +636,98 @@ Logfire span (no-op without a token). The response echoes `checkpointer`
 (`scripts/run_graph_s13.py`) and the Streamlit tab write the run bundle into
 `exercises/session-13/runs/`.
 
+## 16. Live graph — `POST /v1/estimate/graph/live` (Session 13 live)
+
+A SECOND graph beside flow 15, over the same `EstimationState` and checkpointer. It
+is the multi-agent flow: specialised agents, a per-task `Send` fan-out, and two human
+gates. Thread ids are `s13l:<estimation_id>` so they never collide with flow 15's.
+
+1. **Start.** `app/routers/estimate_graph_live.py` reads `app.state.live_graph` (built
+   in `lifespan`); `None` → **503**.
+2. **`classifier_agent`** → `LLMWrapper.complete_structured` with
+   `GRAPH_CLASSIFIER_MODEL`; returns `complexity` + a reformulated brief, then hands
+   over to `structure_agent` with `Command(goto=…)`.
+3. **`structure_agent`** → the Responses-API structure agent over the reformulated
+   brief; returns the module→task tree (no hours).
+4. **`human_gate_structure`** → `interrupt()`; the run pauses with
+   `pending_gate.gate = "structure_review"`. A resume supplies the approved (or
+   edited) modules.
+5. **`estimate_task_hours` × N** → the `Send` fan-out: one branch per approved task,
+   each a deterministic `task_hours.estimate_one` over `historical_task` chunks. The
+   **keyed** `merge_task_hours` reducer accumulates the rows idempotently.
+6. **`recover_and_handover`** → the join. It flags doubtful tasks (no match /
+   contradictory range / low reliability) and, only if any, runs the hours-recovery
+   agent ONCE over the batch; then builds the estimate and hands over to
+   `analysis_agent`.
+7. **`analysis_agent`** → `LLMWrapper.complete_structured` with `GRAPH_ANALYSIS_MODEL`;
+   writes a reliability report. The grounded ratio is computed deterministically here,
+   not by the model.
+8. **`human_gate_analysis`** → `interrupt()` again; `pending_gate.gate =
+   "final_review"`. A resume supplies `validated`, `estimate_overrides` (re-deriving
+   the totals) and `want_proposal`; `status` becomes `validated` or `needs_review`.
+9. **`proposal_agent`** (optional) → only when `GRAPH_PROPOSAL_ENABLED` and
+   `want_proposal`; drafts the commercial proposal. Then `END`.
+
+A paused run reports `status = "awaiting_human_review"`, derived by
+`live_state.build_run_state` (never stored), and its state survives in the
+checkpointer, so a restart does not lose the pause. The three blocking verbs are
+START, RESUME (409 when nothing is pending) and STATE (404 for an unknown id);
+the stream trio drives the same graph in a `BackgroundTask` and fills the activity
+feed for `GET …/progress`. The `--live/--decision` flags of
+`scripts/run_graph_s13.py` answer the gates unattended for a recorded trace.
+
+The sixth Streamlit tab is the human client: it renders the proposed structure at
+gate 1 and, at gate 2 and once complete, the estimation report (headline metrics,
+per-module subtotals, reliability, weak points, a copyable Markdown document). It is a
+pure client — every number is the response's — and it can reopen a run from the
+checkpointer by `estimation_id` after a restart.
+
+## 17. Supervisor — `POST /v1/estimate/supervisor` (Session 14)
+
+A THIRD graph beside flows 15 and 16, over the same state and checkpointer, with thread
+ids namespaced `s14:<id>`. The difference is ownership of the control flow: the order of
+the agents is not written in code, the MODEL chooses it.
+
+1. **Start.** `app/routers/estimate_supervisor.py` reads `app.state.supervisor_graph`
+   (built in `lifespan`); `None` → **503**.
+2. **`supervisor`** → `LLMWrapper.complete_structured` with `SUPERVISOR_ROUTER_MODEL`
+   returns a `SupervisorDecision` (`next_agent` is a five-value `Literal`, plus `reason`).
+   Three brakes then decide whether that choice survives: the step budget
+   (`SUPERVISOR_MAX_STEPS`), the legality guard (`_is_legal`: inputs exist, agent has not
+   acted), and the fallback ladder (`_fallback_next`). The decision, its reason and its
+   `source` (`llm` / `fallback` / `limit`) land in `routing_history`.
+3. **The four specialists**, each a pure `state -> partial update` behind
+   `guarded_dispatch`:
+   - `requirements_extractor` — two structured calls, **no tools**;
+   - `budget_searcher` — `search_budgets` once per component, soft-failing into `errors`;
+   - `estimate_generator` — `calculate_estimate` per component (the deterministic anchor),
+     then one consolidation call;
+   - `coherence_validator` — `validate_estimate` plus the shared `_validate` guardrails,
+     publishing `confidence`, `out_of_range` and `grounded_components` (facts, never the
+     verdict).
+   Every call appends one `agent_contributions` row; a denied call is a row too.
+4. **`human_review_gate`** → `review_reasons` (pure) decides whether the estimate is
+   trustworthy enough to ship. If not, `interrupt()` pauses the run and the state stays
+   in the checkpointer; the endpoint reports `status = "awaiting_human_review"`.
+5. **Resume** → `POST …/{id}/resume` with `approve` / `adjust` / `reject` continues from
+   the checkpoint. `adjust` merges `estimate_overrides` and re-derives the headline
+   total; `reject` keeps the estimate as evidence with `status="rejected"`.
+
+The two accumulators are KEYED (`agent_contributions` on
+`(step, agent, action, args_digest)`, `routing_history` on `step`) because `interrupt()`
+re-executes the gate on resume — a concatenating trail would grow phantom rows. The
+seventh Streamlit tab is the human client: routing history, audit trail, review card.
+
 ## Planned flows
 
-Retrieval has five consumers, all through the same `retrieve()`: flow 11 (the grounded
-chain), flow 12 (the S12 agent), flow 13 (the semantic gate, reading the same chunks),
-flow 15 (the graph's `search_budgets`, via `make_retrieval_backend`) and the per-task
-hours pass (flow 14's `/tasks/hours` and the two agent hours routes, via
-`task_hours.estimate_all`). What remains out of scope, all by an earlier brief:
-metadata filters (`EstimationQuery.sector`, `technologies` and `project_year` are
-extracted and unused by the chain), query expansion, multi-index routing, and the
-live-branch items the Session-13 brief defers (Send-API fan-out, retries, `interrupt()`
-HITL). Contradiction synthesis (`HourRange`) is **built** (spec 024), behind
-`SYNTHESIS_ENABLED`. A Redis-backed idempotency store is the deferred operational
-item: the current store does not survive a restart.
+The internal structure is no longer “retrieval plus a graph”: flow 15 is the pre-work
+five-node graph, flow 16 is the multi-agent graph with human gates, and both consume
+the same `retrieve()` through `make_retrieval_backend` / `task_hours`. Contradiction
+synthesis (`HourRange`) is **built** (spec 024), behind `SYNTHESIS_ENABLED`. What
+remains out of scope, all by an earlier brief: metadata filters
+(`EstimationQuery.sector`, `technologies` and `project_year` are extracted and unused
+by the chain), query expansion, multi-index routing, and a Redis-backed idempotency
+store (the current store does not survive a restart).
 
 Flow 10 stays an inspection primitive: it returns chunks, scores and provenance
 and stops, which is what its direct consumers (`scripts/query_examples.py`,

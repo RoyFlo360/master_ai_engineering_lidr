@@ -102,3 +102,53 @@ def test_the_summary_says_when_filters_were_ignored(fake_retrieve) -> None:
     # (a `+=` that becomes `=` drops the count and still says "ignored").
     assert "1 historical items" in result["summary"]
     assert "ignored" in result["summary"]
+
+
+# --------------------------------------------------------------------------- #
+# The two backend protocols, and the adapter between them                     #
+# --------------------------------------------------------------------------- #
+def test_make_args_backend_accepts_the_validated_arguments_object(monkeypatch) -> None:
+    """`dispatch_tool` calls `backend(args)`; the two-arg factory needs (query, sectors).
+
+    Without this adapter the call raised TypeError inside the guarded dispatch, which the
+    dispatcher records as a soft `error` row — so the search returned nothing and the
+    estimate looked ungrounded for no visible reason.
+    """
+    from app.generation.rag import agent_retrieval as ar
+    from app.generation.agentic.agent_schemas import SearchBudgetsArgs, SearchBudgetsFilters
+
+    seen: list[tuple] = []
+
+    def _fake_two_arg(top_k=None, distance_threshold=None):
+        async def _backend(query, sectors):
+            seen.append((query, sectors))
+            return [{"id": 1, "estimated_hours": 40.0}]
+
+        return _backend
+
+    monkeypatch.setattr(ar, "make_retrieval_backend", _fake_two_arg)
+    backend = ar.make_args_backend(5, 0.65)
+    args = SearchBudgetsArgs(
+        query="Billing (backend)",
+        filters=SearchBudgetsFilters(
+            sectors=["finance"], component_type="backend", year_min=None, year_max=None
+        ),
+    )
+
+    items = asyncio.run(backend(args))
+    assert items == [{"id": 1, "estimated_hours": 40.0}]
+    assert seen == [("Billing (backend)", ["finance"])]
+
+
+def test_make_args_backend_tolerates_missing_filters(monkeypatch) -> None:
+    from app.generation.rag import agent_retrieval as ar
+
+    async def _fake_two_arg(query, sectors):
+        return [{"sectors": sectors}]
+
+    monkeypatch.setattr(ar, "make_retrieval_backend", lambda *a, **k: _fake_two_arg)
+
+    class _Args:
+        query = "q"
+
+    assert asyncio.run(ar.make_args_backend()(_Args())) == [{"sectors": None}]

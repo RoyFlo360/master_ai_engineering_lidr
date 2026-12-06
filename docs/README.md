@@ -23,14 +23,14 @@ Update the document in the same change (`rules/documentation.md`).
 | --- | --- |
 | The system in ten minutes: containers, components, request paths | [architecture.md](architecture.md) |
 | Which library does what, and what breaks without it | [technologies.md](technologies.md) |
-| To trace one endpoint end to end, or tell the fourteen flows apart | [data-flows.md](data-flows.md) |
+| To trace one endpoint end to end, or tell the seventeen flows apart | [data-flows.md](data-flows.md) |
 | A model's fields, bounds and validators | [data-model.md](data-model.md) |
 | To run, test, evaluate, stress or debug the service | [operations.md](operations.md) |
 | To decode CAG, ACB, anchor, tier, observation or cache-hit kind | [glossary.md](glossary.md) |
 | What the Session-9 transcript trace found, and the gap it motivated | [arquitectura-actual.md](../arquitectura-actual.md) |
 | To know why something is the way it is, and where that was decided | [decisions.md](decisions.md) |
 | To know the conventions a change must follow | [rules/README.md](../rules/README.md) |
-| The agent-facing orientation and its numbered gotchas (1–102) | [AGENTS.md](../AGENTS.md) |
+| The agent-facing orientation and its numbered gotchas (1–113) | [AGENTS.md](../AGENTS.md) |
 
 ## Conventions in these files
 

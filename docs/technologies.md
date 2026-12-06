@@ -46,6 +46,10 @@ lockfile; `uv lock --check` reports whether it still matches the project file.
 | `presidio-anonymizer` | `>=2.2` | PII replacement | Same as above |
 | `spacy` | `>=3.7` | Spanish NER model behind Presidio | Only the regex fallback remains until the model is installed |
 | `es-core-news-md` | pinned wheel URL, `3.8.0` | Spanish NER model (`PRESIDIO_SPACY_MODEL`) | Presidio misses Hispanic names; PII degrades to emails/ids only — no `PERSON` |
+| `langgraph` | `>=1.2.22` | `StateGraph`, `Command`, `Send` and `interrupt` for both estimation graphs | The pre-work and live graphs cannot compile; `/v1/estimate/graph` and `/v1/estimate/graph/live` would 503 |
+| `langgraph-checkpoint-postgres` | `>=3.2.1` | `AsyncPostgresSaver`, the resumable checkpointer both graphs share | The graphs fall back to `MemorySaver`: they still run, but a paused run cannot survive a restart (gotcha 99) |
+| `psycopg-pool` | `>=3.2` | `AsyncConnectionPool` under the checkpointer, so a resume after a long human pause gets a live connection (spec 029) | The saver opens a single connection; a pause that outlives it fails at `aget_state` |
+| `logfire[fastapi,httpx]` | `>=6.0.1` | Per-node spans; no `LOGFIRE_TOKEN` means spans run locally and export nothing | No exported traces; the run bundle and structlog output still work |
 | `sentence-transformers` | `>=3.0` (`uv.lock` resolves 6.2.0) | Cross-encoder reranker for `rerank=true` on `/v1/retrieval/search`; brings `torch` (2.15.0) and `transformers` transitively | Only `rerank=true` fails (502). The un-reranked configurations and every other endpoint work |
 | `ragas` + `datasets` | `>=0.4` / `>=2.19`, **optional extra** (`uv run --extra ragas`) | The four generation-quality metrics and the judge plumbing in `scripts/score_ragas_s11.py` | Nothing in the API — scoring is host-only. It is an extra and not a `dev` dependency on purpose: `ragas` pulls `scikit-network`, which has no linux/py3.14 wheel and needs `g++`, so a `dev` membership breaks `uv sync` inside the container and with it `docker compose exec api pytest -q` |
 

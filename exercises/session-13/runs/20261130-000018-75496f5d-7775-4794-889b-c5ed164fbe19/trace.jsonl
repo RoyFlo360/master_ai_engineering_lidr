@@ -1,0 +1,5 @@
+{"node": "extract_requirements", "label": "requirements", "message": "9 requirements"}
+{"node": "classify_components", "label": "components", "message": "6 components"}
+{"node": "search_budgets", "label": "budget_matches", "message": "0 matches over 6 components"}
+{"node": "generate_estimate", "label": "estimate", "message": "6 components, total 0h"}
+{"node": "validate_and_consolidate", "label": "status", "message": "needs_review (7 issues)"}

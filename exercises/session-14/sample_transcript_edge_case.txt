@@ -1,0 +1,17 @@
+Cliente: Hola, necesitamos modernizar nuestra plataforma de gestión de proveedores. Ahora mismo es un mainframe en COBOL que solo entiende nuestro equipo de sistemas de Aduanas.
+
+Consultor: Vale. ¿Qué alcance tiene?
+
+Cliente: Es un formulario. Bueno, un formulario un poco especial: tiene que procesar cuatrocientos mil eventos por segundo en los picos de campaña, cumplir SOC2 y FIPS 140-3, y estar en seis idiomas desde el primer día.
+
+Consultor: ¿Y el equipo?
+
+Cliente: Dos personas, una de ellas a media jornada. Y necesitamos el login con un driver biométrico propio que estamos patentando, más un HSM dedicado por cliente.
+
+Consultor: ¿Habéis hecho algo parecido antes?
+
+Cliente: No, es la primera vez que hacemos algo así en la compañía. Tenemos un Excel de hace ocho años con presupuestos de otros proyectos, pero de otro sector.
+
+Consultor: Entiendo. ¿Plazos?
+
+Cliente: Para el cierre fiscal, en seis semanas. Y sin recortar alcance.

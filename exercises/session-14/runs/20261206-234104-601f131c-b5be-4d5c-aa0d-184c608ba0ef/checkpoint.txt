@@ -1,0 +1,5 @@
+estimation_id: 601f131c-b5be-4d5c-aa0d-184c608ba0ef
+state: completed
+status: validated
+pending_review: -
+thread_id: s14:601f131c-b5be-4d5c-aa0d-184c608ba0ef

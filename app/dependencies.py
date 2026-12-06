@@ -388,3 +388,16 @@ def get_session_store() -> SessionStore:
     """
     settings = get_settings()
     return SessionStore(max_turns=settings.MAX_CONVERSATION_TURNS)
+
+
+@lru_cache
+def get_graph_activity():
+    """Per-run activity log for the live graph panel (Track L).
+
+    Redis-backed when ``REDIS_URL`` connects, in-process otherwise — the same
+    degradation contract as the retrieval toggles. The log never raises into a
+    request: a broken Redis downgrades the feed, it does not fail the route.
+    """
+    from app.domain.graph.activity import GraphActivityLog
+
+    return GraphActivityLog.from_settings(get_settings())

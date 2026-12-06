@@ -1,0 +1,13 @@
+flowchart LR
+  START([START])
+  extract_requirements["extract_requirements"]
+  START --> extract_requirements
+  classify_components["classify_components"]
+  extract_requirements --> classify_components
+  search_budgets["search_budgets"]
+  classify_components --> search_budgets
+  generate_estimate["generate_estimate"]
+  search_budgets --> generate_estimate
+  validate_and_consolidate["validate_and_consolidate"]
+  generate_estimate --> validate_and_consolidate
+  validate_and_consolidate --> END([END])

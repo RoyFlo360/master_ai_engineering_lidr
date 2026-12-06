@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve .env from the project root so settings load the same way regardless of
@@ -168,6 +168,72 @@ class Settings(BaseSettings):
     GRAPH_GENERATION_MODEL: str = "gpt-4o"
     # Logfire service name. No LOGFIRE_TOKEN => spans run locally, export nothing.
     LOGFIRE_SERVICE_NAME: str = "estimator"
+
+    # Session 13 (live) — the multi-agent orchestration. Each agent is sized to its
+    # job: the classifier and the analysis report are structured calls a small model
+    # handles; the commercial proposal is client-facing and gets the strong model.
+    GRAPH_CLASSIFIER_MODEL: str = "gpt-4o-mini"
+    GRAPH_ANALYSIS_MODEL: str = "gpt-4o"
+    GRAPH_PROPOSAL_MODEL: str = "gpt-4o"
+    # The bonus proposal agent is opt-out: flip to false to end after the final gate.
+    GRAPH_PROPOSAL_ENABLED: bool = True
+    # Didactic: each agent's system prompt is prefixed with a short persona. The
+    # persona never replaces the task instructions and cannot change the output
+    # shape (the Pydantic ``response_model`` still binds it).
+    GRAPH_PERSONAS_ENABLED: bool = True
+    # The classifier's complexity → the structure agent's reasoning effort. Data, not
+    # a code branch, so the mapping can be tuned without touching the agent.
+    GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY: dict[str, str] = {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+    }
+
+    @field_validator("GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY", mode="before")
+    @classmethod
+    def _parse_effort_mapping(cls, value):
+        """Accept the mapping as a JSON string from ``.env``.
+
+        ``pydantic-settings`` does NOT decode a JSON string into a ``dict`` field, so
+        ``GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY={"high":"low"}`` in ``.env`` would
+        otherwise raise at startup. Parse it here so the documented knob works.
+        """
+        import json
+
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except json.JSONDecodeError as exc:  # noqa: TRY003 - startup-time, explicit
+                raise ValueError(
+                    "GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY must be a JSON object, e.g. "
+                    '{"low":"low","medium":"medium","high":"high"}'
+                ) from exc
+            if not isinstance(parsed, dict):
+                raise ValueError("GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY must be a JSON object")
+            return parsed
+        return value
+
+    # --- Session 14: the supervisor multi-agent flow (spec 030) -------------- #
+    # The router is LLM-driven: the model owns the control flow. The decision space is
+    # five Literal options over a short factual digest, so a cheap non-reasoning model
+    # is the right tool. ``LLMWrapper.complete_structured`` exposes no temperature, so
+    # determinism comes from the constrained schema plus the legality guard.
+    SUPERVISOR_ROUTER_MODEL: str = "gpt-4o-mini"
+    # Hard ceiling on routing steps: the brake that makes an LLM router safe in a graph
+    # with cyclic return edges (four agents plus room for one legitimate re-route).
+    SUPERVISOR_MAX_STEPS: int = Field(default=8, ge=2, le=50)
+    # Human-review trigger 1: pause below this 0..1 confidence. THE knob of the session.
+    SUPERVISOR_CONFIDENCE_THRESHOLD: float = Field(default=0.6, ge=0.0, le=1.0)
+    # Human-review trigger 3: pause when fewer than this fraction of components have
+    # any precedent at all in the historical corpus.
+    SUPERVISOR_MIN_GROUNDED_RATIO: float = Field(default=0.5, ge=0.0, le=1.0)
+    # Level 3: false = a denied tool call returns a denial envelope the agent survives
+    # (the run completes AND the denial is visible in the trace); true = it raises
+    # PrivilegeViolation and fails the run loudly.
+    SUPERVISOR_PRIVILEGE_STRICT: bool = False
+    # How much of a tool's arguments the audit log echoes. The SHA-256 digest is always
+    # logged in full, so a call's identity is provable without dumping a transcript.
+    SUPERVISOR_AUDIT_ARGS_PREVIEW_CHARS: int = Field(default=200, ge=16, le=2000)
 
     # Session 7 (extension) — data ingestion: catalog, cleaning, PII, persistence.
     # Paths are resolved from the project root, never from the process working

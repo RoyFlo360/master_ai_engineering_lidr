@@ -8,6 +8,8 @@ node-internal LLM models in ``app/domain/graph/schemas.py``.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -45,3 +47,86 @@ class GraphEstimateResponse(BaseModel):
     node_events: list = Field(default_factory=list)
     graph_mermaid: str = ""
     duration_ms: int = Field(ge=0)
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 (live) — the multi-agent run contract                            #
+# --------------------------------------------------------------------------- #
+class GraphResumeRequest(BaseModel):
+    """Payload for ``POST /v1/estimate/graph/live/{id}/resume``.
+
+    ``decision`` is the human's answer to whichever gate the run is paused at; the
+    ``pending_gate.gate`` field on the state tells the client which shape to send.
+
+    * ``structure_review`` -> ``{"approved": bool, "modules": [{name, tasks: [...]}]}``
+    * ``final_review``     -> ``{"validated": bool, "estimate_overrides": {...},
+      "want_proposal": bool}``
+
+    Free-form on purpose: one resume verb serves both gates, and the business backend
+    supplies the gate-appropriate decision.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: dict = Field(default_factory=dict)
+
+
+class PendingGate(BaseModel):
+    """The human gate a paused run is waiting on (the ``interrupt`` payload)."""
+
+    gate: str
+    estimation_id: str
+    payload: dict = Field(default_factory=dict)
+
+
+class GraphRunState(BaseModel):
+    """A snapshot of the live run: paused at a gate, or completed.
+
+    Returned by START, RESUME and the read-only STATE endpoint. ``status`` is
+    ``awaiting_human_review`` while paused — DERIVED by the router, never stored,
+    because the run is genuinely mid-node at that point.
+    """
+
+    estimation_id: str
+    state: Literal["running", "paused", "completed"]
+    pending_gate: PendingGate | None = None
+    complexity: str | None = None
+    structure: dict | None = None
+    approved_modules: list[dict] = Field(default_factory=list)
+    task_hours: list[dict] = Field(default_factory=list)
+    estimate: dict | None = None
+    analysis_report: dict | None = None
+    proposal: dict | None = None
+    status: str | None = None
+    errors: list[str] = Field(default_factory=list)
+    #: The graph's own per-node trace (the `events` accumulator). Without it a run
+    #: is unauditable over HTTP: the nodes record one entry each, and dropping them
+    #: left clients with no trace to save.
+    events: list[dict] = Field(default_factory=list)
+
+
+class ActivityEntry(BaseModel):
+    """One didactic line of what an agent just did."""
+
+    seq: int = 0
+    node: str
+    label: str
+    message: str
+    ts: str | None = None
+
+
+class GraphProgress(GraphRunState):
+    """``GraphRunState`` plus the activity feed, for the polling UI panel."""
+
+    activity: list[ActivityEntry] = Field(default_factory=list)
+
+
+class GraphProposalResponse(BaseModel):
+    """The commercial proposal drafted over a run's validated estimate."""
+
+    estimation_id: str
+    title: str
+    executive_summary: str
+    scope: list[str] = Field(default_factory=list)
+    total_hours: int | None = None
+    body_markdown: str

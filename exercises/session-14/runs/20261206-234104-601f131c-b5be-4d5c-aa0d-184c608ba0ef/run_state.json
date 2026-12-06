@@ -1,0 +1,405 @@
+{
+  "estimation_id": "601f131c-b5be-4d5c-aa0d-184c608ba0ef",
+  "state": "completed",
+  "status": "validated",
+  "pending_review": null,
+  "estimate": {
+    "components": [
+      {
+        "name": "Supplier Management System Modernization [backend]",
+        "estimated_hours": 30,
+        "rationale": "Rounded median of references 30h, 45h, 21h, 42h, 22h is 30h."
+      },
+      {
+        "name": "High-Volume Event Processing [backend]",
+        "estimated_hours": 34,
+        "rationale": "Single reference at 34h."
+      },
+      {
+        "name": "Compliance Framework [infrastructure]",
+        "estimated_hours": null,
+        "rationale": "No historical references available."
+      },
+      {
+        "name": "Multilingual Support [frontend]",
+        "estimated_hours": null,
+        "rationale": "No historical references available."
+      },
+      {
+        "name": "Biometric Login Implementation [frontend]",
+        "estimated_hours": 52,
+        "rationale": "Rounded median of references 42h, 60h, 57h, 52h, 38h is 52h."
+      },
+      {
+        "name": "Hardware Security Module Deployment [infrastructure]",
+        "estimated_hours": null,
+        "rationale": "No historical references available."
+      },
+      {
+        "name": "Project Timeline Management [infrastructure]",
+        "estimated_hours": 38,
+        "rationale": "Rounded median of references 59h, 37h, 49h, 38h, 25h is 38h."
+      }
+    ],
+    "total_hours": 154,
+    "confidence": "medium",
+    "reasoning": "The estimate is grounded on the rounded median of provided historical references for each component. Components without historical references are assigned null values, and their hours are treated as 0 in the total. The total is calculated by summing the estimated hours of all components with historical data."
+  },
+  "confidence": 0.043,
+  "requirements": [
+    "Modernize the supplier management platform currently on mainframe COBOL.",
+    "Process 400,000 events per second during peak campaign periods.",
+    "Comply with SOC2 and FIPS 140-3 standards.",
+    "Support six languages from day one.",
+    "Implement a login system using a proprietary biometric driver.",
+    "Deploy a dedicated HSM for each client.",
+    "Complete the project within six weeks without reducing the scope."
+  ],
+  "components": [
+    {
+      "name": "Supplier Management System Modernization",
+      "category": "backend"
+    },
+    {
+      "name": "High-Volume Event Processing",
+      "category": "backend"
+    },
+    {
+      "name": "Compliance Framework",
+      "category": "infrastructure"
+    },
+    {
+      "name": "Multilingual Support",
+      "category": "frontend"
+    },
+    {
+      "name": "Biometric Login Implementation",
+      "category": "frontend"
+    },
+    {
+      "name": "Hardware Security Module Deployment",
+      "category": "infrastructure"
+    },
+    {
+      "name": "Project Timeline Management",
+      "category": "infrastructure"
+    }
+  ],
+  "budget_matches": [
+    {
+      "component": "Supplier Management System Modernization",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 30.0,
+      "distance": 0.5348291166228034
+    },
+    {
+      "component": "Supplier Management System Modernization",
+      "reference_budget_id": "TASK-2022-0002",
+      "amount": 45.0,
+      "distance": 0.5542239318791355
+    },
+    {
+      "component": "Supplier Management System Modernization",
+      "reference_budget_id": "TASK-2024-0014",
+      "amount": 21.0,
+      "distance": 0.5578089823069756
+    },
+    {
+      "component": "Supplier Management System Modernization",
+      "reference_budget_id": "TASK-2024-0014",
+      "amount": 42.0,
+      "distance": 0.5582647544965356
+    },
+    {
+      "component": "Supplier Management System Modernization",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 22.0,
+      "distance": 0.5584142690555864
+    },
+    {
+      "component": "High-Volume Event Processing",
+      "reference_budget_id": "TASK-2022-0012",
+      "amount": 34.0,
+      "distance": 0.5930617108250439
+    },
+    {
+      "component": "Biometric Login Implementation",
+      "reference_budget_id": "TASK-2024-0014",
+      "amount": 42.0,
+      "distance": 0.5338623269093876
+    },
+    {
+      "component": "Biometric Login Implementation",
+      "reference_budget_id": "TASK-2022-0002",
+      "amount": 60.0,
+      "distance": 0.5385607177448456
+    },
+    {
+      "component": "Biometric Login Implementation",
+      "reference_budget_id": "TASK-2023-0013",
+      "amount": 57.0,
+      "distance": 0.5518736668542656
+    },
+    {
+      "component": "Biometric Login Implementation",
+      "reference_budget_id": "TASK-2023-0013",
+      "amount": 52.0,
+      "distance": 0.5526166437061893
+    },
+    {
+      "component": "Biometric Login Implementation",
+      "reference_budget_id": "TASK-2021-0001",
+      "amount": 38.0,
+      "distance": 0.5546298344806264
+    },
+    {
+      "component": "Project Timeline Management",
+      "reference_budget_id": "TASK-2025-0005",
+      "amount": 59.0,
+      "distance": 0.5429549745919859
+    },
+    {
+      "component": "Project Timeline Management",
+      "reference_budget_id": "TASK-2023-0003",
+      "amount": 37.0,
+      "distance": 0.5463013404394955
+    },
+    {
+      "component": "Project Timeline Management",
+      "reference_budget_id": "TASK-2025-0005",
+      "amount": 49.0,
+      "distance": 0.5486811737515116
+    },
+    {
+      "component": "Project Timeline Management",
+      "reference_budget_id": "TASK-2024-0009",
+      "amount": 38.0,
+      "distance": 0.5489162248809398
+    },
+    {
+      "component": "Project Timeline Management",
+      "reference_budget_id": "TASK-2025-0005",
+      "amount": 25.0,
+      "distance": 0.5505676892303524
+    }
+  ],
+  "validation": {
+    "ok": false,
+    "issues": [
+      "'Compliance Framework [infrastructure]' has no historical reference (unbudgeted).",
+      "'Multilingual Support [frontend]' has no historical reference (unbudgeted).",
+      "'Hardware Security Module Deployment [infrastructure]' has no historical reference (unbudgeted)."
+    ],
+    "summary": "3 issue(s) found"
+  },
+  "human_decision": {
+    "decision": "approve",
+    "estimate_overrides": null,
+    "note": null
+  },
+  "routing_history": [
+    {
+      "step": 0,
+      "next_agent": "requirements_extractor",
+      "reason": "The state has a transcript but is missing requirements and components, making this agent the only one that can produce them.",
+      "source": "llm",
+      "decision_confidence": "medium"
+    },
+    {
+      "step": 1,
+      "next_agent": "budget_searcher",
+      "reason": "The state has components classified but no budget matches yet; the budget_searcher can provide the necessary budget references for the components.",
+      "source": "llm",
+      "decision_confidence": "high"
+    },
+    {
+      "step": 2,
+      "next_agent": "estimate_generator",
+      "reason": "The state has budget matches for 4 components but not an estimate; the estimate_generator is needed to consolidate the budget matches into an estimate.",
+      "source": "llm",
+      "decision_confidence": "high"
+    },
+    {
+      "step": 3,
+      "next_agent": "coherence_validator",
+      "reason": "The state has an estimate produced, but validation has not been run yet, making the coherence_validator the next agent to act.",
+      "source": "llm",
+      "decision_confidence": "medium"
+    },
+    {
+      "step": 4,
+      "next_agent": "finish",
+      "reason": "The estimate has been produced and validated, completing the process successfully.",
+      "source": "llm",
+      "decision_confidence": "medium"
+    }
+  ],
+  "agent_contributions": [
+    {
+      "step": 1,
+      "agent": "requirements_extractor",
+      "action": "extract_requirements",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "7 requirements extracted",
+      "args_digest": null,
+      "duration_ms": 1359
+    },
+    {
+      "step": 1,
+      "agent": "requirements_extractor",
+      "action": "classify_components",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "7 components: Supplier Management System Modernization, High-Volume Event Processing, Compliance Framework, Multilingual Support, Biometric Login Implementation",
+      "args_digest": null,
+      "duration_ms": 1447
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "5 historical items for 'Supplier Management System Modernization (backend)'; hours=[30.0, 45.0, 21.0, 42.0, 22.0]",
+      "args_digest": "8a9cbc3132c7",
+      "duration_ms": 799
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "1 historical items for 'High-Volume Event Processing (backend)'; hours=[34.0]",
+      "args_digest": "4b53a712fdcd",
+      "duration_ms": 887
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "no historical items for 'Compliance Framework (infrastructure)'",
+      "args_digest": "1de7338e0157",
+      "duration_ms": 217
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "no historical items for 'Multilingual Support (frontend)'",
+      "args_digest": "61194a21d488",
+      "duration_ms": 239
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "5 historical items for 'Biometric Login Implementation (frontend)'; hours=[42.0, 60.0, 57.0, 52.0, 38.0]",
+      "args_digest": "97a7545aef2a",
+      "duration_ms": 191
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "no historical items for 'Hardware Security Module Deployment (infrastructure)'",
+      "args_digest": "70de40a78c44",
+      "duration_ms": 223
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "5 historical items for 'Project Timeline Management (infrastructure)'; hours=[59.0, 37.0, 49.0, 38.0, 25.0]",
+      "args_digest": "e93c9610521b",
+      "duration_ms": 185
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=34.5h across 1 components",
+      "args_digest": "c0495333cf90",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=39.1h across 1 components",
+      "args_digest": "d9e7fa41aae5",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=59.8h across 1 components",
+      "args_digest": "576e1bf991e0",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=43.7h across 1 components",
+      "args_digest": "396afbaa2bdf",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "consolidate_estimate",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "total 154h over 7 components (confidence medium)",
+      "args_digest": null,
+      "duration_ms": 2222
+    },
+    {
+      "step": 4,
+      "agent": "coherence_validator",
+      "action": "tool:validate_estimate",
+      "tool": "validate_estimate",
+      "outcome": "ok",
+      "summary": "3 issue(s) found",
+      "args_digest": "3cb536ebf255",
+      "duration_ms": 0
+    },
+    {
+      "step": 5,
+      "agent": "human",
+      "action": "review_decision",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "human approve: —",
+      "args_digest": null,
+      "duration_ms": null
+    }
+  ],
+  "privilege_violations": [],
+  "errors": [
+    "'Compliance Framework [infrastructure]' has no historical reference (unbudgeted).",
+    "'Multilingual Support [frontend]' has no historical reference (unbudgeted).",
+    "'Hardware Security Module Deployment [infrastructure]' has no historical reference (unbudgeted)."
+  ]
+}

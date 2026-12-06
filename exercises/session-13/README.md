@@ -51,7 +51,7 @@ docker compose exec api uv run python scripts/build_task_corpus.py --ingest
 
 # Deliverable run: real retrieval + Postgres checkpointer + Logfire.
 docker compose exec api uv run python scripts/run_graph_s13.py \
-    exercises/session-13/sample_transcript_complex.txt \
+    --transcript exercises/session-13/sample_transcript_complex.txt \
     --out exercises/session-13/example_run_complex.txt
 ```
 
@@ -80,8 +80,12 @@ Each run writes, into `exercises/session-13/runs/<timestamp>-<id>/`:
 | `run_report.md` | requirements → components → matches → estimate → status |
 | `checkpoint.txt` | the `estimation_id` / `thread_id` and the checkpointer kind |
 
-The committed deliverable is the `example_run_complex.txt` at this folder's root;
-`runs/` is gitignored (regenerated on every run).
+`example_run_complex.txt` is the committed **pre-work** deliverable: a real billed run over
+`sample_transcript_complex.txt` — 4 components, 20 budget matches, **135 h**, validated
+with 0 issues. `runs/` is gitignored (regenerated on every run).
+
+What is also committed: `demo_ciclo_completo_run.txt`, the recorded trace of the Session-13
+**live** flow — a real run that paused at both gates and resumed.
 
 ## "Done" criteria
 
@@ -102,3 +106,26 @@ retrieval backend.
 uv run pytest -q tests/test_graph_state.py tests/test_graph_nodes.py tests/test_graph_build.py \
     tests/test_graph_checkpointer.py tests/test_graph_artifacts.py tests/test_estimate_graph_route.py
 ```
+
+## The live flow (Session 13 live)
+
+The same folder hosts the multi-agent flow at `/v1/estimate/graph/live`: classifier →
+structure → **gate 1** → per-task `Send` fan-out → recovery join → analysis → **gate 2**
+→ optional proposal. It pauses at each gate (`status = "awaiting_human_review"`) and
+resumes from the checkpointer.
+
+```bash
+# One live run, both gates auto-approved, writing the recorded pause+resume trace.
+docker compose exec api uv run python scripts/run_graph_s13.py --live \
+    --transcript exercises/session-13/demo_ciclo_completo.txt \
+    --decision approve \
+    --out exercises/session-13/demo_ciclo_completo_run.txt
+```
+
+| File | What it is |
+| --- | --- |
+| `demo_ciclo_completo.txt` | the live demo transcript (an invoice-management brief) |
+| `demo_ciclo_completo_run.txt` | its recorded run: modules → tasks → hours, both human decisions, the reliability report |
+
+The live flow ships beside the pre-work one: `POST /v1/estimate/graph` and the
+`example_run_complex.txt` deliverable are unchanged.

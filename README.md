@@ -4,7 +4,7 @@ AI Engineering Master con Lidr
 A FastAPI service that turns a meeting transcription — or a typed project brief —
 into a software project estimation, with three Streamlit clients:
 
-- `streamlit_app_loader.py` — the client `docker compose` runs. Five tabs: the typed
+- `streamlit_app_loader.py` — the client `docker compose` runs. Seven tabs: the typed
   `POST /api/v1/new-estimate` form (project type, detail level and output format drive
   a versioned prompt, with tokens/cost/running totals in the sidebar), a
   **Conversational session** tab over the `/sessions` endpoints (multi-turn, PDF/DOCX
@@ -13,10 +13,23 @@ into a software project estimation, with three Streamlit clients:
   evidence, per-line sources and the citation report (its body lives in
   `streamlit_rag_tab.py`) — and an **Agentic estimate (manual loop)** tab over
   `POST /v1/estimate/agent`, which renders the estimate, the `STEP N` trace and the
-  token/cost line (body in `streamlit_agent_tab.py`) — and an **Estimation graph
+  token/cost line (body in `streamlit_agent_tab.py`) — an **Estimation graph
   (LangGraph)** tab over `POST /v1/estimate/graph`, which renders the estimate, the
   node trace and the Mermaid graph and writes the run bundle to
-  `exercises/session-13/` (body in `streamlit_graph_tab.py`).
+  `exercises/session-13/` (body in `streamlit_graph_tab.py`) — and a **Live graph
+  (human-in-the-loop)** tab over `POST /v1/estimate/graph/live`, which starts the
+  multi-agent run, shows the proposed structure at gate 1 and the full estimation
+  report — total hours, per-module subtotals, grounded ratio, reliability and weak
+  points, plus a copyable Markdown version — at gate 2 and once complete, resumes it
+  with approve / adjust / reject, and **saves the run bundle** (`trace.jsonl`,
+  `run_state.json`, `estimate.md`, `checkpoint.txt`, `logs.txt`) to
+  `exercises/session-13/runs/` (body in `streamlit_live_graph_tab.py`). It can also
+  reopen a run by `estimation_id`, because a Streamlit restart drops the session — and a
+  **Supervisor (multi-agent)** tab over `POST /v1/estimate/supervisor`, where the MODEL
+  owns the routing: it renders the supervisor's routing history (with each decision's
+  reason and whether the model or the fallback chose) and the audit trail (including
+  denied tool calls), and answers the confidence-triggered review card with
+  approve / adjust / reject (body in `streamlit_supervisor_tab.py`).
 - `streamlit_app.py` — streams the answer token by token over SSE and tracks
   token usage and cost in the sidebar.
 - `streamlit_app_estimation_api.py` — waits for the full JSON response, then shows
@@ -34,7 +47,7 @@ its settings validation without one.
 ```shell
 uv sync                                # create/refresh .venv from uv.lock
 uv run uvicorn app.main:app --reload   # API on http://localhost:8000
-uv run streamlit run streamlit_app_loader.py          # five-tab client (typed + session + grounded RAG + agent + graph), the one compose runs
+uv run streamlit run streamlit_app_loader.py          # seven-tab client (typed + session + grounded RAG + agent + graph + live graph + supervisor), the one compose runs
 uv run streamlit run streamlit_app.py                 # streaming client on :8501
 uv run streamlit run streamlit_app_estimation_api.py  # JSON client, also :8501
 uv lock --check                        # is uv.lock still in step with pyproject.toml?
@@ -51,7 +64,7 @@ reads that path, not a `config.toml` at the repository root.
 ## Running the whole stack with Docker
 
 `docker-compose.yml` builds one image and runs Redis, the API and the Streamlit client
-(`streamlit_app_loader.py`, the five-tab client):
+(`streamlit_app_loader.py`, the seven-tab client):
 
 ```shell
 docker compose up --build      # build and start in the foreground (Ctrl-C stops it)
@@ -128,6 +141,18 @@ docker compose up -d redis     # just Redis on localhost:6379, for local (non-Do
 - `POST /v1/estimate/graph` — the estimation flow as a LangGraph graph (Session 13):
   five nodes over a typed state, per-run checkpointing, and a response carrying the
   `status`, the per-node trace and the Mermaid topology.
+- `POST /v1/estimate/graph/live` (+ `/resume`, `/state`, `/stream`,
+  `/resume-stream`, `/progress`, `/proposal`) — the same flow as a multi-agent graph
+  (Session 13 live): a pipeline of specialised agents, a per-task fan-out, and two
+  human gates. It pauses with `status = "awaiting_human_review"` and resumes with
+  approve / adjust / reject from the checkpoint. Additive: the pre-work route above
+  is unchanged.
+- `POST /v1/estimate/supervisor` (+ `/{id}/resume`, `/{id}/state`) — the Session 14
+  supervisor flow: the MODEL picks the next specialist at runtime (caged by a step
+  budget, a legality guard and a fallback ladder), each agent holds at most one tool,
+  and a confidence-triggered gate pauses for a person (`status =
+  "awaiting_human_review"`) until a resume answers it. A third compiled graph beside the
+  other two, sharing the checkpointer under `s14:<id>` thread ids.
 - `POST /v1/retrieval/search`, `POST /embeddings/ingest`, `/embeddings/index/*` and
   `GET/PUT /api/v1/config/retrieval` — the retrieval, corpus and runtime-toggle
   surfaces, documented in their own sections below.
@@ -560,7 +585,46 @@ See [`session13_report.md`](session13_report.md) and specs
 [024](specs/024-session-13-task-corpus-and-hours.md),
 [025](specs/025-session-13-agent-live-parity.md),
 [026](specs/026-session-13-langgraph-flow.md),
-[027](specs/027-session-13-graph-ui-and-artifacts.md).
+[027](specs/027-session-13-graph-ui-and-artifacts.md),
+[029](specs/029-session-13-live-graph.md).
+
+### Session 13 live — two human gates, side by side with the graph above
+
+The graph above runs start to finish unattended. The live flow is the same estimation
+re-expressed as a pipeline of specialised agents with **two pauses for a person**:
+
+```
+classifier → structure → GATE 1 (approve the module→task tree)
+          → Send fan-out over per-task hours → recovery join
+          → analysis → GATE 2 (validate the estimate) → optional proposal → END
+```
+
+It ships **beside** the pre-work graph, not on top of it: `POST /v1/estimate/graph`
+and the fifth tab are unchanged, and the live routes mount at `/v1/estimate/graph/live`
+with their own thread namespace (`s13l:<id>`) on the same Postgres checkpointer.
+
+```shell
+# START -> pauses with status="awaiting_human_review" and the proposed structure
+curl -s localhost:8000/v1/estimate/graph/live -H 'content-type: application/json' \
+  -d '{"transcript": "...at least 100 characters..."}'
+# RESUME gate 1 (approved), then gate 2 (validated) -> completed
+curl -s localhost:8000/v1/estimate/graph/live/<id>/resume \
+  -H 'content-type: application/json' -d '{"decision":{"approved":true}}'
+curl -s localhost:8000/v1/estimate/graph/live/<id>/resume \
+  -H 'content-type: application/json' -d '{"decision":{"validated":true}}'
+```
+
+- **The pause is durable.** State lives in the checkpoint, so a run survives an API
+  restart mid-pause; `GET …/state` reads it back and resuming a finished run is a 409.
+- **The deliverable is an estimation, not a table.** The sixth tab
+  (**Live graph (human-in-the-loop)**) renders the proposed structure at gate 1 and,
+  at gate 2 and on completion, the estimation report — headline metrics, per-module
+  subtotals, grounded ratio, reliability, weak points — plus a copyable Markdown
+  version. It can reopen a run by `estimation_id` after a Streamlit restart.
+- **The recorded trace.** `scripts/run_graph_s13.py --live --decision approve` walks
+  both gates unattended and writes `exercises/session-13/demo_ciclo_completo_run.txt`.
+- **Auditable.** Every agent action and every gate decision is a `structlog` event, so
+  `docker compose logs api` reconstructs the run.
 
 ### Test transcripts for the grounded-estimation tab
 
@@ -679,6 +743,60 @@ deployment has no `ANTHROPIC_API_KEY`; adding one completes the table.
 `--models small-1536,small-768` compares Matryoshka embedding dimensions. It is
 wired but **not used** for the stored corpus: the pgvector column is fixed at
 `vector(1536)`, so a trimmed vector could not be persisted.
+
+## Session 14 — the supervisor: the model owns the routing
+
+The graph above executes an order written in code. Session 14 moves the control flow to
+the model: a **supervisor** reads the state and picks the next specialist at runtime,
+each specialist holds at most one tool, and a gate pauses for a person when the estimate
+is not trustworthy.
+
+```
+        START → supervisor ──Command(goto)──┬─→ requirements_extractor ─┐
+                ↑                           ├─→ budget_searcher ────────┤
+                └──── static return edges ───┼─→ estimate_generator ─────┤
+                                            └─→ coherence_validator ────┘
+                                            └─→ human_review_gate → END
+```
+
+The five `supervisor → {agents, gate}` hand-overs are **not in the graph definition**:
+`Command(goto=...)` draws them at runtime.
+
+- **Least privilege, enforced.** `AGENT_PRIVILEGES` maps each agent to its allowlist —
+the extractor to nothing, the searcher to `search_budgets`, the generator to
+`calculate_estimate`, the validator to `validate_estimate`. `guarded_dispatch` checks it
+**before** executing, so a denied call never reaches the tool.
+- **The router is caged.** Three deterministic brakes decide whether the model's choice
+survives: a step budget, a legality guard (inputs exist, the agent has not acted) and a
+fallback ladder. The graph finishes correctly with the LLM completely broken.
+- **It pauses on a signal, not a schedule.** Any of: confidence below
+`SUPERVISOR_CONFIDENCE_THRESHOLD`, a component outside its references' range, or fewer
+than `SUPERVISOR_MIN_GROUNDED_RATIO` of components with any precedent. The confidence is
+computed deterministically — the model's own label cannot carry an ungrounded estimate
+past the gate.
+- **Auditable.** Every decision is in `routing_history` with its reason and `source`
+(`llm` / `fallback` / `limit`); every action, denied ones included, is an
+`agent_contributions` row and an `agent_action` log event.
+
+```shell
+# START -> runs to the gate; status reads awaiting_human_review when it trips
+curl -s localhost:8000/v1/estimate/supervisor -H 'content-type: application/json' \
+  -d '{"transcript": "...at least 100 characters..."}'
+# RESUME with the human's decision
+curl -s localhost:8000/v1/estimate/supervisor/<id>/resume \
+  -H 'content-type: application/json' -d '{"decision":"approve"}'
+```
+
+Unlike the Session-13 gates, this one does not always fire: a well-grounded estimate
+runs unattended and completes. The seventh Streamlit tab (**Supervisor (multi-agent)**)
+shows the routing history, the audit trail and the review card; a completed run saves
+its bundle to `exercises/session-14/runs/`.
+
+Two traces are committed in `exercises/session-14/`: `example_run_edge_case.txt` (a real
+billed run — the gate tripped at 0.229 and a human approved) and
+`automated-mocked-test-20261207.txt` (the automated e2e with the **human** mocked:
+`scripts/run_supervisor_s14.py --scripted`, free and reproducible offline). Spec
+[030](specs/030-session-14-supervisor.md).
 
 ## Data ingestion (Session 7, extension)
 
@@ -891,6 +1009,11 @@ Settings are read from `.env` via `app/config.py`:
   Session 13's graph. Both model ids are in `MODEL_COSTS`. Logfire exports only when
   `LOGFIRE_TOKEN` is set; without it the spans still run locally and the exported
   `trace.jsonl` still carries the run.
+- `GRAPH_CLASSIFIER_MODEL` / `GRAPH_ANALYSIS_MODEL` / `GRAPH_PROPOSAL_MODEL` /
+  `GRAPH_PROPOSAL_ENABLED` / `GRAPH_PERSONAS_ENABLED` /
+  `GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY` — Session 13 live: one model per agent, the
+  bonus proposal opt-out, the persona toggle, and the complexity→effort map (a JSON
+  object, e.g. `{"high":"high"}`).
 
 Prices per model live in `MODEL_COSTS` in `app/services/llm_wrapper.py`. A model
 missing from that table is reported as `$0.000000` and logged as
@@ -953,7 +1076,7 @@ uv run pytest tests/test_llm_service.py -v
 uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost_after_the_tokens" -v
 ```
 
-Measured today: **1322 passed, 24 skipped** — the skips are the opt-in Postgres
+Measured today: **1572 passed, 25 skipped** — the skips are the opt-in Postgres
 tests (set `TEST_DATABASE_URL` to run them; they need a live database).
 
 The suite is hermetic: settings are built in-process (`_env_file=None`), both provider

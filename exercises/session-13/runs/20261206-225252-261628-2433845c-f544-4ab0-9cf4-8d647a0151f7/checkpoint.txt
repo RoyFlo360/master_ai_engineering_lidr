@@ -1,0 +1,5 @@
+estimation_id: 2433845c-f544-4ab0-9cf4-8d647a0151f7
+state: completed
+status: validated
+pending_gate: -
+thread_id: s13l:2433845c-f544-4ab0-9cf4-8d647a0151f7

@@ -1,0 +1,5 @@
+estimation_id: 1c744248-256b-458a-baa3-db53b8603be2
+state: completed
+status: validated
+pending_review: -
+thread_id: s14:1c744248-256b-458a-baa3-db53b8603be2

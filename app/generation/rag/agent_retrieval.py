@@ -80,3 +80,31 @@ def make_retrieval_backend(
 
 #: The zero-arg default the loop uses when no per-run override is injected.
 default_retrieval_backend: RetrievalBackend = make_retrieval_backend()
+
+
+def make_args_backend(top_k: int | None = None, distance_threshold: float | None = None):
+    """A ``RetrievalBackend`` adapter: ``(args) -> items`` over the two-arg factory.
+
+    TWO protocols exist and they are not interchangeable:
+
+    * ``make_retrieval_backend`` returns ``(query, sectors) -> items`` — what the
+      Session-13 live fan-out calls directly;
+    * ``agent_tools.RetrievalBackend`` is ``(args) -> items``, because
+      ``agent_tools.search_budgets`` validates the model's raw arguments into a
+      ``SearchBudgetsArgs`` and hands THAT to the backend.
+
+    The supervisor reaches retrieval through ``dispatch_tool``, so it needs the second
+    shape. Handing it the first silently raises ``TypeError`` inside the guarded
+    dispatch, which the dispatcher maps to a soft ``error`` row — the search then returns
+    nothing and the estimate looks ungrounded for no visible reason.
+    """
+    two_arg = make_retrieval_backend(top_k, distance_threshold)
+
+    async def _from_args(args):  # args: SearchBudgetsArgs
+        sectors = None
+        filters = getattr(args, "filters", None)
+        if filters is not None:
+            sectors = filters.sectors
+        return await two_arg(args.query, sectors)
+
+    return _from_args

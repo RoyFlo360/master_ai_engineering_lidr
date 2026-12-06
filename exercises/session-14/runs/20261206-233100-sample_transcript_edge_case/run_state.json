@@ -1,0 +1,467 @@
+{
+  "transcript": "Cliente: Hola, necesitamos modernizar nuestra plataforma de gestión de proveedores. Ahora mismo es un mainframe en COBOL que solo entiende nuestro equipo de sistemas de Aduanas.\n\nConsultor: Vale. ¿Qué alcance tiene?\n\nCliente: Es un formulario. Bueno, un formulario un poco especial: tiene que procesar cuatrocientos mil eventos por segundo en los picos de campaña, cumplir SOC2 y FIPS 140-3, y estar en seis idiomas desde el primer día.\n\nConsultor: ¿Y el equipo?\n\nCliente: Dos personas, una de ellas a media jornada. Y necesitamos el login con un driver biométrico propio que estamos patentando, más un HSM dedicado por cliente.\n\nConsultor: ¿Habéis hecho algo parecido antes?\n\nCliente: No, es la primera vez que hacemos algo así en la compañía. Tenemos un Excel de hace ocho años con presupuestos de otros proyectos, pero de otro sector.\n\nConsultor: Entiendo. ¿Plazos?\n\nCliente: Para el cierre fiscal, en seis semanas. Y sin recortar alcance.\n",
+  "estimation_id": "sample_transcript_edge_case",
+  "requirements": [
+    "Modernize the supplier management platform currently on COBOL.",
+    "Process 400,000 events per second during campaign peaks.",
+    "Comply with SOC2 and FIPS 140-3 standards.",
+    "Support six languages from day one.",
+    "Implement a biometric login system with a proprietary driver.",
+    "Provide a dedicated HSM for each client.",
+    "Complete the project by the fiscal closing in six weeks with full scope."
+  ],
+  "components": [
+    {
+      "name": "Supplier Management Modernization",
+      "category": "backend"
+    },
+    {
+      "name": "Event Processing Engine",
+      "category": "backend"
+    },
+    {
+      "name": "Compliance Management",
+      "category": "infrastructure"
+    },
+    {
+      "name": "Multilingual Support",
+      "category": "frontend"
+    },
+    {
+      "name": "Biometric Authentication System",
+      "category": "integration"
+    },
+    {
+      "name": "Dedicated HSM Provisioning",
+      "category": "infrastructure"
+    },
+    {
+      "name": "Project Timeline and Delivery Management",
+      "category": "infrastructure"
+    }
+  ],
+  "budget_matches": [
+    {
+      "component": "Supplier Management Modernization",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 30.0,
+      "distance": 0.5481429411121083
+    },
+    {
+      "component": "Supplier Management Modernization",
+      "reference_budget_id": "TASK-2022-0002",
+      "amount": 45.0,
+      "distance": 0.580425467539329
+    },
+    {
+      "component": "Supplier Management Modernization",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 48.0,
+      "distance": 0.581272582708191
+    },
+    {
+      "component": "Supplier Management Modernization",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 22.0,
+      "distance": 0.5828247130382986
+    },
+    {
+      "component": "Supplier Management Modernization",
+      "reference_budget_id": "TASK-2024-0014",
+      "amount": 22.0,
+      "distance": 0.5835761233205217
+    },
+    {
+      "component": "Event Processing Engine",
+      "reference_budget_id": "TASK-2021-0006",
+      "amount": 30.0,
+      "distance": 0.5953262157674799
+    },
+    {
+      "component": "Compliance Management",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 22.0,
+      "distance": 0.5857990651111402
+    },
+    {
+      "component": "Biometric Authentication System",
+      "reference_budget_id": "TASK-2024-0014",
+      "amount": 43.0,
+      "distance": 0.5687837769935298
+    },
+    {
+      "component": "Biometric Authentication System",
+      "reference_budget_id": "TASK-2022-0002",
+      "amount": 65.0,
+      "distance": 0.5695529316978787
+    },
+    {
+      "component": "Biometric Authentication System",
+      "reference_budget_id": "TASK-2024-0014",
+      "amount": 42.0,
+      "distance": 0.5941003846779379
+    },
+    {
+      "component": "Biometric Authentication System",
+      "reference_budget_id": "TASK-2023-0013",
+      "amount": 75.0,
+      "distance": 0.5959629296392921
+    },
+    {
+      "component": "Biometric Authentication System",
+      "reference_budget_id": "TASK-2022-0002",
+      "amount": 60.0,
+      "distance": 0.5968972186781452
+    },
+    {
+      "component": "Project Timeline and Delivery Management",
+      "reference_budget_id": "TASK-2023-0013",
+      "amount": 85.0,
+      "distance": 0.5462075455932811
+    },
+    {
+      "component": "Project Timeline and Delivery Management",
+      "reference_budget_id": "TASK-2023-0013",
+      "amount": 40.0,
+      "distance": 0.5497839217310652
+    },
+    {
+      "component": "Project Timeline and Delivery Management",
+      "reference_budget_id": "TASK-2025-0005",
+      "amount": 59.0,
+      "distance": 0.5502308342531722
+    },
+    {
+      "component": "Project Timeline and Delivery Management",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 30.0,
+      "distance": 0.5508344302486472
+    },
+    {
+      "component": "Project Timeline and Delivery Management",
+      "reference_budget_id": "TASK-2022-0007",
+      "amount": 48.0,
+      "distance": 0.5518928423079963
+    }
+  ],
+  "task_hours": [],
+  "estimate": {
+    "components": [
+      {
+        "name": "Supplier Management Modernization [backend]",
+        "estimated_hours": 30,
+        "rationale": "Rounded median of 30h, 45h, 48h, 22h, 22h references is 30h."
+      },
+      {
+        "name": "Event Processing Engine [backend]",
+        "estimated_hours": 30,
+        "rationale": "Rounded median of single reference 30h is 30h."
+      },
+      {
+        "name": "Compliance Management [infrastructure]",
+        "estimated_hours": 22,
+        "rationale": "Rounded median of 22h references is 22h."
+      },
+      {
+        "name": "Multilingual Support [frontend]",
+        "estimated_hours": null,
+        "rationale": "No references available."
+      },
+      {
+        "name": "Biometric Authentication System [integration]",
+        "estimated_hours": 60,
+        "rationale": "Rounded median of 43h, 65h, 42h, 75h, 60h references is 60h."
+      },
+      {
+        "name": "Dedicated HSM Provisioning [infrastructure]",
+        "estimated_hours": null,
+        "rationale": "No references available."
+      },
+      {
+        "name": "Project Timeline and Delivery Management [infrastructure]",
+        "estimated_hours": 48,
+        "rationale": "Rounded median of 85h, 40h, 59h, 30h, 48h references is 48h."
+      }
+    ],
+    "total_hours": 190,
+    "confidence": "medium",
+    "reasoning": "The estimate consolidates the components using the median of retrieved historical references for each component, ensuring that estimates are grounded in historical data. Components without references are marked with null estimated hours, and only grounded estimates contribute to the total hour calculation."
+  },
+  "status": "validated",
+  "errors": [
+    "'Multilingual Support [frontend]' has no historical reference (unbudgeted).",
+    "'Dedicated HSM Provisioning [infrastructure]' has no historical reference (unbudgeted)."
+  ],
+  "events": [],
+  "next_agent": "finish",
+  "route_reason": "All necessary outputs are in the state: the estimate has been produced and validated.",
+  "supervisor_steps": 5,
+  "routing_history": [
+    {
+      "step": 0,
+      "next_agent": "requirements_extractor",
+      "reason": "The state has a transcript; the requirements_extractor can extract requirements and components from it, which are currently missing.",
+      "source": "llm",
+      "decision_confidence": "medium"
+    },
+    {
+      "step": 1,
+      "next_agent": "budget_searcher",
+      "reason": "We have extracted requirements and components, but we currently have no budget_matches to proceed with the estimate generation, so the budget_searcher needs to act next.",
+      "source": "llm",
+      "decision_confidence": "high"
+    },
+    {
+      "step": 2,
+      "next_agent": "estimate_generator",
+      "reason": "The state includes budget_matches for 5 out of 7 components, and estimate_generator can produce the estimate needed with this data.",
+      "source": "llm",
+      "decision_confidence": "high"
+    },
+    {
+      "step": 3,
+      "next_agent": "coherence_validator",
+      "reason": "The state has an estimate but not a validation, so the coherence_validator can now confirm the estimate's validity.",
+      "source": "llm",
+      "decision_confidence": "high"
+    },
+    {
+      "step": 4,
+      "next_agent": "finish",
+      "reason": "All necessary outputs are in the state: the estimate has been produced and validated.",
+      "source": "llm",
+      "decision_confidence": "medium"
+    }
+  ],
+  "agent_contributions": [
+    {
+      "step": 1,
+      "agent": "requirements_extractor",
+      "action": "extract_requirements",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "7 requirements extracted",
+      "args_digest": null,
+      "duration_ms": 1171
+    },
+    {
+      "step": 1,
+      "agent": "requirements_extractor",
+      "action": "classify_components",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "7 components: Supplier Management Modernization, Event Processing Engine, Compliance Management, Multilingual Support, Biometric Authentication System",
+      "args_digest": null,
+      "duration_ms": 1296
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "5 historical items for 'Supplier Management Modernization (backend)'; hours=[30.0, 45.0, 48.0, 22.0, 22.0]",
+      "args_digest": "94deea9a3121",
+      "duration_ms": 901
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "1 historical items for 'Event Processing Engine (backend)'; hours=[30.0]",
+      "args_digest": "13227d31da66",
+      "duration_ms": 202
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "1 historical items for 'Compliance Management (infrastructure)'; hours=[22.0]",
+      "args_digest": "731bd3cc29dd",
+      "duration_ms": 459
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "no historical items for 'Multilingual Support (frontend)'",
+      "args_digest": "61194a21d488",
+      "duration_ms": 209
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "5 historical items for 'Biometric Authentication System (integration)'; hours=[43.0, 65.0, 42.0, 75.0, 60.0]",
+      "args_digest": "ac3b87213075",
+      "duration_ms": 220
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "no historical items for 'Dedicated HSM Provisioning (infrastructure)'",
+      "args_digest": "814ce9cecc58",
+      "duration_ms": 229
+    },
+    {
+      "step": 2,
+      "agent": "budget_searcher",
+      "action": "tool:search_budgets",
+      "tool": "search_budgets",
+      "outcome": "ok",
+      "summary": "5 historical items for 'Project Timeline and Delivery Management (infrastructure)'; hours=[85.0, 40.0, 59.0, 30.0, 48.0]",
+      "args_digest": "3be11d5d2347",
+      "duration_ms": 209
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=34.5h across 1 components",
+      "args_digest": "bc33a8b6b14a",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=34.5h across 1 components",
+      "args_digest": "07fc28bb22b1",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=25.3h across 1 components",
+      "args_digest": "8a67e2341271",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=69.0h across 1 components",
+      "args_digest": "4583eae78fbc",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "tool:calculate_estimate",
+      "tool": "calculate_estimate",
+      "outcome": "ok",
+      "summary": "total=55.2h across 1 components",
+      "args_digest": "d9cb011f2624",
+      "duration_ms": 0
+    },
+    {
+      "step": 3,
+      "agent": "estimate_generator",
+      "action": "consolidate_estimate",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "total 190h over 7 components (confidence medium)",
+      "args_digest": null,
+      "duration_ms": 2157
+    },
+    {
+      "step": 4,
+      "agent": "coherence_validator",
+      "action": "tool:validate_estimate",
+      "tool": "validate_estimate",
+      "outcome": "ok",
+      "summary": "2 issue(s) found",
+      "args_digest": "6e2d548e0b5d",
+      "duration_ms": 0
+    },
+    {
+      "step": 5,
+      "agent": "human",
+      "action": "review_decision",
+      "tool": null,
+      "outcome": "ok",
+      "summary": "human approve: —",
+      "args_digest": null,
+      "duration_ms": null
+    }
+  ],
+  "component_anchors": [
+    {
+      "name": "Supplier Management Modernization",
+      "estimated_hours": 34.5,
+      "unbudgeted": false,
+      "has_match": true
+    },
+    {
+      "name": "Event Processing Engine",
+      "estimated_hours": 34.5,
+      "unbudgeted": false,
+      "has_match": true
+    },
+    {
+      "name": "Compliance Management",
+      "estimated_hours": 25.3,
+      "unbudgeted": false,
+      "has_match": true
+    },
+    {
+      "name": "Multilingual Support",
+      "has_match": false
+    },
+    {
+      "name": "Biometric Authentication System",
+      "estimated_hours": 69.0,
+      "unbudgeted": false,
+      "has_match": true
+    },
+    {
+      "name": "Dedicated HSM Provisioning",
+      "has_match": false
+    },
+    {
+      "name": "Project Timeline and Delivery Management",
+      "estimated_hours": 55.2,
+      "unbudgeted": false,
+      "has_match": true
+    }
+  ],
+  "validation": {
+    "ok": false,
+    "issues": [
+      "'Multilingual Support [frontend]' has no historical reference (unbudgeted).",
+      "'Dedicated HSM Provisioning [infrastructure]' has no historical reference (unbudgeted)."
+    ],
+    "summary": "2 issue(s) found"
+  },
+  "confidence": 0.229,
+  "out_of_range": false,
+  "grounded_components": 5,
+  "needs_human_review": true,
+  "review_reasons": [
+    "confidence 0.23 is below the 0.60 threshold"
+  ],
+  "human_decision": {
+    "decision": "approve"
+  },
+  "state": "completed"
+}

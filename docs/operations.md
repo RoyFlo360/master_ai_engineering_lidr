@@ -16,7 +16,7 @@
 uv sync                                        # .venv from uv.lock
 uv lock --check                                # is the lockfile in step with pyproject.toml?
 uv run uvicorn app.main:app --reload           # API on :8000, /docs and /redoc
-uv run streamlit run streamlit_app_loader.py   # five-tab client (typed + sessions + grounded RAG + agent + graph)
+uv run streamlit run streamlit_app_loader.py   # seven-tab client (typed + sessions + grounded RAG + agent + graph + live graph)
 uv run streamlit run streamlit_app.py          # streaming client
 uv run streamlit run streamlit_app_estimation_api.py   # JSON client
 ```
@@ -33,7 +33,7 @@ uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost
 ```
 
 The suite is hermetic: it reads no `.env`, reaches no provider, and needs no Redis or
-database. Measured today: **1322 passed, 24 skipped** — the skips are the opt-in
+database. Measured today: **1572 passed, 25 skipped** — the skips are the opt-in
 Postgres modules (the `postgres` marker).
 
 To replay the persistence tests against a real database:
@@ -174,7 +174,7 @@ recovery is visible as the extra steps in the trace. A transcript that is not ab
 software (a house, a factory line) stops with `out_of_scope`, no tool steps and a
 `message` explaining the scope — that is the designed answer, not a bug.
 
-From the UI: the **Agentic estimate (manual loop)** tab, fourth tab of the five-tab
+From the UI: the **Agentic estimate (manual loop)** tab, fourth tab of the seven-tab
 client, against
 `http://localhost:8501`.
 
@@ -203,7 +203,7 @@ docker compose exec api uv run python scripts/build_task_corpus.py --ingest
 # 2. Run the graph. LLM calls are billed: one extract + classify + generate per run,
 #    plus one search per component.
 docker compose exec api uv run python scripts/run_graph_s13.py \
-    exercises/session-13/sample_transcript_complex.txt \
+    --transcript exercises/session-13/sample_transcript_complex.txt \
     --estimation-id s13-complex \
     --out exercises/session-13/example_run_complex.txt
 ```
@@ -235,6 +235,120 @@ so only the three LLM nodes bill; `--no-export` prints without writing.
 
 From the UI: the **Estimation graph (LangGraph)** tab, fifth tab, against
 `http://localhost:8501`; it runs the graph and writes the same bundle.
+
+### The live graph with human gates (Session 13 live, real OpenAI calls)
+
+The multi-agent flow at `/v1/estimate/graph/live`: classifier → structure → **gate 1** →
+per-task `Send` fan-out → recovery join → analysis → **gate 2** → optional proposal. It
+pauses at each gate with `status = "awaiting_human_review"` and resumes from the
+checkpointer. It shares the task corpus, the checkpointer and the `OPENAI_API_KEY`
+prerequisites above.
+
+```shell
+# One live run, both gates auto-approved, a recorded pause+resume trace:
+docker compose exec api uv run python scripts/run_graph_s13.py --live \
+    --transcript exercises/session-13/demo_ciclo_completo.txt \
+    --decision approve \
+    --out exercises/session-13/demo_ciclo_completo_run.txt
+```
+
+`--decision reject` ends the run `needs_review` with the estimate kept as evidence;
+`--proposal` also drafts the commercial proposal at gate 2. Without `--memory` (or on
+the compose stack) the run uses the pooled `AsyncPostgresSaver`, so the pause is durable.
+
+Drive it over HTTP to leave the run genuinely paused, then resume it:
+
+```shell
+# START → status "awaiting_human_review" + pending_gate
+curl -s localhost:8000/v1/estimate/graph/live -H 'content-type: application/json' \
+  -d "{\"transcript\": $(python -c 'import json;print(json.dumps(open("exercises/session-13/demo_ciclo_completo.txt").read()))')}"
+
+# STATE → the pause survives (durably held by the checkpointer)
+curl -s localhost:8000/v1/estimate/graph/live/<id>/state
+
+# RESUME → continue with the human's decision
+curl -s localhost:8000/v1/estimate/graph/live/<id>/resume -H 'content-type: application/json' \
+  -d '{"decision": {"validated": true}}'
+
+# RESUME again → 409 (nothing is pending)
+```
+
+From the UI: the **Live graph (human-in-the-loop)** tab, sixth tab, against
+`http://localhost:8501`. It starts a run, resumes it with approve / adjust / reject,
+and — the point of the session — shows what you are deciding on: the proposed
+module→task structure at gate 1, and at gate 2 and on completion the estimation
+report (headline metrics, per-module subtotals, grounded ratio, reliability, weak
+points) plus a copyable Markdown version. **Save run bundle** writes that run to
+`exercises/session-13/runs/<stamp>-<id>/` — `trace.jsonl`, `run_state.json`,
+`estimate.md`, `checkpoint.txt`, `logs.txt`. If the page is blank after a restart, the
+run is still alive in Postgres: paste its `estimation_id` and click **Open run**.
+
+> **Why `exercises/session-13/` and not `session-14/`:** this is the Session-13 live
+> flow, and the two kits are separate. Session 14's supervisor (spec 030) is now
+> implemented and writes its own `exercises/session-14/runs/`; the flow described here
+> predates it and keeps its artifacts where they have always been.
+
+#### Manual acceptance walkthrough (both gates always pause)
+
+Both gates call `interrupt()` unconditionally, so a live run ALWAYS pauses twice — the
+walkthrough is deterministic. Each step lists what you must see. Steps marked 💸 bill
+LLM calls; the rest are free.
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 0 | `docker compose ps`; `curl -s localhost:8000/health` | four services Up, `{"status":"healthy"}` |
+| 1 | `curl -s localhost:8000/embeddings/index/stats` | `total_chunks` ≥ 1 (ours: 215) — the fan-out needs it |
+| 2 | `curl -s localhost:8000/openapi.json` and search `graph/live` | 7 live paths + the pre-work `/v1/estimate/graph` |
+| 3 💸 | `POST /v1/estimate/graph/live` with a ≥100-char transcript | **200**, `state="paused"`, `status="awaiting_human_review"`, `pending_gate.gate="structure_review"`, and `pending_gate.payload.structure` holding the proposed modules |
+| 4 | `GET /v1/estimate/graph/live/{id}/state` | the same snapshot — the pause is in the checkpointer, not in memory |
+| 5 | `docker compose restart api`, then repeat 4 | still paused, same `pending_gate` (the one thing the unit tests do not cover) |
+| 6 💸 | `POST …/resume` with `{"decision":{"approved":true}}` | **200**, `state="paused"`, `pending_gate.gate="final_review"`, `task_hours` non-empty, `estimate.total_hours` > 0 |
+| 7 💸 | `POST …/resume` with `{"decision":{"validated":true}}` | **200**, `state="completed"`, `status="validated"`, `estimate.modules` non-empty |
+| 8 | `POST …/resume` again | **409** (nothing pending) |
+| 9 | `docker compose logs api` and grep `graph_gate_structure_resumed`, `graph_gate_analysis_resumed`, `graph_agent_task_hours` | one line per gate and per task — the audit trail reconstructs the run |
+| 10 | In the UI, paste the `estimation_id` and click **Open run** | the estimation report: four headline metrics, one section per module with its subtotal, weak points, and a copyable Markdown block |
+| 11 | In the UI, click **Save run bundle** | a new `exercises/session-13/runs/<stamp>-<id>/` with `trace.jsonl` (one line per node event), `run_state.json`, `estimate.md`, `checkpoint.txt`, `logs.txt` |
+
+Two invariants to check on the report itself: the module subtotals must **sum to
+`total_hours`**, and an ungrounded task must read "no historical analog" — never
+`0 h` (a zero would look free).
+
+Negative cases that cost nothing: a transcript under 100 chars → **422**; an unknown
+`estimation_id` on `/state` → **404**; `docker compose logs api | grep live_graph_ready`
+after a restart proves the graph rebuilt over Postgres.
+
+### The supervisor flow (Session 14, real OpenAI calls)
+
+The third graph at `/v1/estimate/supervisor`: the model owns the routing (caged by a step
+budget, a legality guard and a fallback ladder), each agent holds at most one tool, and a
+confidence-triggered gate pauses for a person. It shares the checkpointer under
+`s14:<id>` and coexists with the two graph flows above.
+
+```shell
+# The automated e2e: the HUMAN is mocked, the graph is real. Free, no key, no network.
+uv run python scripts/run_supervisor_s14.py --scripted --decision approve \
+    --out exercises/session-14/automated-mocked-test-20261207.txt
+
+# One real supervisor run, auto-approving the gate; prints routing + audit trail
+docker compose exec api uv run python scripts/run_supervisor_s14.py \
+    --transcript exercises/session-14/sample_transcript_edge_case.txt \
+    --decision approve \
+    --out exercises/session-14/example_run_edge_case.txt
+```
+
+Unlike the Session-13 gates, this one pauses on a SIGNAL. A well-grounded estimate runs
+unattended and completes; an ungrounded one stops with
+`status = "awaiting_human_review"`. Free checks that cost nothing: a transcript under 100
+chars → **422**; an unknown id on `/state` → **404**; `docker compose logs api` shows
+`supervisor_graph_ready` after a restart and one `agent_action` line per tool call
+(`agent_privilege_denied` for any denial).
+
+From the UI: the **Supervisor (multi-agent)** tab, seventh tab — start a run, read the
+routing history (each decision with its reason and `source`) and the audit trail, and
+answer the review card with approve / adjust / reject. A **completed** run is saved to
+`exercises/session-14/runs/<stamp>-<id>/` automatically (`routing.jsonl`, `audit.jsonl`,
+`run_state.json`, `estimate.md`, `checkpoint.txt`, `logs.txt`); a **paused** one is saved
+with the **Save run bundle** button, so a pause can be kept without finishing it.
 
 The deterministic halves need no agent at all:
 
@@ -360,6 +474,28 @@ Session 13 adds the per-task hours and graph settings:
 | `GRAPH_EXTRACTION_MODEL` | `gpt-4o-mini` | Extract/classify node model |
 | `GRAPH_GENERATION_MODEL` | `gpt-4o` | Consolidation node model |
 | `LOGFIRE_SERVICE_NAME` | `estimator` | Logfire service name; no `LOGFIRE_TOKEN` means spans export nothing |
+
+Session 13 live adds the multi-agent orchestration settings:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `GRAPH_CLASSIFIER_MODEL` | `gpt-4o-mini` | The classifier agent (complexity + reformulated brief) |
+| `GRAPH_ANALYSIS_MODEL` | `gpt-4o` | The reliability-report agent |
+| `GRAPH_PROPOSAL_MODEL` | `gpt-4o` | The bonus commercial-proposal agent |
+| `GRAPH_PROPOSAL_ENABLED` | `true` | `false` ends the flow right after the final gate |
+| `GRAPH_PERSONAS_ENABLED` | `true` | Prefix each agent's prompt with a short persona (never changes the output shape) |
+| `GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY` | `{"low":"low","medium":"medium","high":"high"}` | JSON object mapping the classifier's complexity to the structure agent's reasoning effort |
+
+Session 14 adds the supervisor flow's settings:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `SUPERVISOR_ROUTER_MODEL` | `gpt-4o-mini` | The router's model (five `Literal` choices over a short digest) |
+| `SUPERVISOR_MAX_STEPS` | `8` | Step ceiling: the brake on a cyclic graph with an LLM router |
+| `SUPERVISOR_CONFIDENCE_THRESHOLD` | `0.6` | Trigger 1: pause below this confidence |
+| `SUPERVISOR_MIN_GROUNDED_RATIO` | `0.5` | Trigger 3: pause below this grounded fraction |
+| `SUPERVISOR_PRIVILEGE_STRICT` | `false` | A denied tool call returns an envelope vs. raising |
+| `SUPERVISOR_AUDIT_ARGS_PREVIEW_CHARS` | `200` | How much of a tool's arguments the audit log echoes |
 
 Every toggle above is also exposed at `GET/PUT /api/v1/config/retrieval`, which
 overrides it in Redis without a restart and falls back to these values when Redis is
@@ -652,7 +788,7 @@ uv run pytest tests/test_embedding_schemas.py tests/test_embedding_chunker.py `
   tests/test_embedding_performance.py tests/test_embedding_security.py `
   tests/test_compare_cli.py -q            # 90 passed
 
-uv run pytest -q                          # 1322 passed, 24 skipped
+uv run pytest -q                          # 1572 passed, 25 skipped
 
 $env:TEST_DATABASE_URL="postgresql+psycopg://estimator:estimator@localhost:5433/estimator"
 uv run pytest -q -m postgres              # 24 passed

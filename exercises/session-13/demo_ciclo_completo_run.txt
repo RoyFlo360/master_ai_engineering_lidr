@@ -1,0 +1,93 @@
+LIVE GRAPH (supervisor flow with two human gates)
+
+estimation_id : s13l-demo_ciclo_completo
+status        : validated
+complexity    : high
+
+modules -> tasks -> hours:
+  Supplier Management:
+    - Design supplier data model: 41h
+    - Implement CRUD APIs and validation: 42h
+    - Supplier management UI: 36h
+    - Bulk import / migration support: 22h
+  Invoice Upload & Parsing:
+    - PDF upload and secure storage: 24h
+    - Automated data extraction (OCR): 44h
+    - Unreadable detection and manual review: 26h
+    - Parsed data validation and normalization: 40h
+    - Metadata indexing and search: 30h
+  Approval Workflow & Audit:
+    - Business rules and threshold configuration: NO MATCH (flagged)
+    - Workflow engine and routing: 83h
+    - Approver UI and actions: 28h
+    - Approval history and audit log: NO MATCH (flagged)
+    - Notifications and escalation: 23h
+  ERP (SAP) Integration:
+    - Define integration contract and field mapping: 53h
+    - Implement export service: 47h
+    - Delivery tracking and reconciliation: 55h
+    - Error handling and monitoring: 31h
+    - Integration testing and sandbox support: 36h
+  Reporting & Dashboards:
+    - Reporting data model and aggregates: 24h
+    - Dashboard UI and visualizations: 39h
+    - Role-aware access and filters: 31h
+    - Exports and printable summaries: 22h
+    - Performance and caching: 35h
+  Azure Hosting, Security & Compliance:
+    - Azure architecture and IaC provisioning: 38h
+    - Identity and access management: 35h
+    - Data protection and privacy controls: 35h
+    - Monitoring, backups and disaster recovery: 30h
+    - Security validation and compliance review: 43h
+
+total_hours   : 993.0
+grounded      : 0.931
+confidence    : medium
+
+human decisions:
+  {'gate': 'structure_review', 'decision': {'approved': True}}
+  {'gate': 'final_review', 'decision': {'validated': True, 'want_proposal': False}}
+
+reliability report:
+  The overall confidence in the estimate is medium, supported by a high grounded task ratio of 93.1%. However, there are critical weak points, particularly in the 'Approval Workflow & Audit' module, where two tasks are ungrounded with no historical analog, and one task shows an alarmingly low reliability score. These specific areas require thorough review and potential re-estimation to ensure accurate planning. Despite these issues, other areas show moderate reliability, contributing to the medium confidence level.
+
+events:
+  classifier_agent: high — The project involves multiple components including user management, document processing, workflow approval, ERP integration, and reporting, which qualify it as  (5691 ms)
+  structure_agent: 6 modules / 29 tasks
+  human_gate_structure: 6 modules approved
+  estimate_task_hours: Supplier Management / Design supplier data model: 41h (reliability 0.279)
+  estimate_task_hours: Supplier Management / Implement CRUD APIs and validation: 36h (reliability 0.291)
+  estimate_task_hours: Supplier Management / Supplier management UI: 37h (reliability 0.346)
+  estimate_task_hours: Supplier Management / Bulk import / migration support: 22h (reliability 0.413)
+  estimate_task_hours: Invoice Upload & Parsing / PDF upload and secure storage: 24h (reliability 0.403)
+  estimate_task_hours: Invoice Upload & Parsing / Automated data extraction (OCR): 40h (reliability 0.289)
+  estimate_task_hours: Invoice Upload & Parsing / Unreadable detection and manual review: 26h (reliability 0.361)
+  estimate_task_hours: Invoice Upload & Parsing / Parsed data validation and normalization: 38h (reliability 0.268)
+  estimate_task_hours: Invoice Upload & Parsing / Metadata indexing and search: 38h (reliability 0.297)
+  estimate_task_hours: Approval Workflow & Audit / Business rules and threshold configuration: no analogue
+  estimate_task_hours: Approval Workflow & Audit / Workflow engine and routing: 56h (reliability 0.258)
+  estimate_task_hours: Approval Workflow & Audit / Approver UI and actions: 28h (reliability 0.285)
+  estimate_task_hours: Approval Workflow & Audit / Approval history and audit log: no analogue
+  estimate_task_hours: Approval Workflow & Audit / Notifications and escalation: 23h (reliability 0.405)
+  estimate_task_hours: ERP (SAP) Integration / Define integration contract and field mapping: 53h (reliability 0.316)
+  estimate_task_hours: ERP (SAP) Integration / Implement export service: 47h (reliability 0.366)
+  estimate_task_hours: ERP (SAP) Integration / Delivery tracking and reconciliation: 54h (reliability 0.332)
+  estimate_task_hours: ERP (SAP) Integration / Error handling and monitoring: 31h (reliability 0.435)
+  estimate_task_hours: ERP (SAP) Integration / Integration testing and sandbox support: 36h (reliability 0.359)
+  estimate_task_hours: Reporting & Dashboards / Reporting data model and aggregates: 24h (reliability 0.368)
+  estimate_task_hours: Reporting & Dashboards / Dashboard UI and visualizations: 39h (reliability 0.523)
+  estimate_task_hours: Reporting & Dashboards / Role-aware access and filters: 31h (reliability 0.351)
+  estimate_task_hours: Reporting & Dashboards / Exports and printable summaries: 22h (reliability 0.527)
+  estimate_task_hours: Reporting & Dashboards / Performance and caching: 35h (reliability 0.39)
+  estimate_task_hours: Azure Hosting, Security & Compliance / Azure architecture and IaC provisioning: 38h (reliability 0.356)
+  estimate_task_hours: Azure Hosting, Security & Compliance / Identity and access management: 35h (reliability 0.455)
+  estimate_task_hours: Azure Hosting, Security & Compliance / Data protection and privacy controls: 35h (reliability 0.338)
+  estimate_task_hours: Azure Hosting, Security & Compliance / Monitoring, backups and disaster recovery: 30h (reliability 0.299)
+  estimate_task_hours: Azure Hosting, Security & Compliance / Security validation and compliance review: 43h (reliability 0.308)
+  recover_and_handover: 993.0h over 29 tasks (confidence medium, 15 flagged, 8 recovered)
+  analysis_agent: medium confidence, 93% grounded, 3 weak points
+  human_gate_analysis: validated (want_proposal=False)
+
+errors:
+

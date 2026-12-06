@@ -10,6 +10,8 @@ from app.generation.agentic.router import router as agent_router
 from app.generation.rag.estimate_router import router as estimate_router_rag
 from app.routers.corpus_index import router as corpus_index_router
 from app.routers.estimate_graph import router as estimate_graph_router
+from app.routers.estimate_graph_live import router as estimate_graph_live_router
+from app.routers.estimate_supervisor import router as estimate_supervisor_router
 from app.routers.runtime_config_router import router as runtime_config_router
 from app.generation.rag.retrieval.router import router as retrieval_router
 from app.ingestion.startup import validate_catalog_at_startup
@@ -64,6 +66,7 @@ async def lifespan(app: FastAPI):
     app.state._graph_stack = AsyncExitStack()
     app.state.graph = None
     app.state.graph_checkpointer = "none"
+    checkpointer = None
     try:
         from app.domain.graph.checkpointer import is_postgres, open_checkpointer
 
@@ -77,8 +80,34 @@ async def lifespan(app: FastAPI):
         log.warning("graph_init_fallback", reason=str(exc)[:200])
         from langgraph.checkpoint.memory import MemorySaver
 
-        app.state.graph = build_graph(MemorySaver())
+        checkpointer = MemorySaver()
+        app.state.graph = build_graph(checkpointer)
         app.state.graph_checkpointer = "memory"
+
+    # Session 13 live: a SECOND graph beside the pre-work one, over the same state and
+    # the same checkpointer. Built in its own try so a live-only failure cannot take
+    # ``POST /v1/estimate/graph`` down with it (and vice versa).
+    app.state.live_graph = None
+    try:
+        from app.domain.graph.build_live import build_live_graph
+
+        app.state.live_graph = build_live_graph(checkpointer)
+        log.info("live_graph_ready")
+    except Exception as exc:  # noqa: BLE001
+        log.error("live_graph_init_failed", error=str(exc)[:200])
+
+    # Session 14: the SUPERVISOR graph — a hand-built router over four least-privilege
+    # agents, with a confidence-triggered human gate. It shares the same checkpointer and
+    # namespaces its thread ids ``s14:`` so it cannot collide with the live flow. Built in
+    # its own try: a supervisor-only failure must not take the other graphs down.
+    app.state.supervisor_graph = None
+    try:
+        from app.domain.graph.supervisor.build import build_supervisor_graph
+
+        app.state.supervisor_graph = build_supervisor_graph(checkpointer)
+        log.info("supervisor_graph_ready")
+    except Exception as exc:  # noqa: BLE001
+        log.error("supervisor_graph_init_failed", error=str(exc)[:200])
 
     log.info("application_started", environment=settings.APP_ENV, checkpointer=app.state.graph_checkpointer)
     yield
@@ -113,6 +142,10 @@ app.include_router(agent_router)
 app.include_router(corpus_index_router)
 app.include_router(runtime_config_router)
 app.include_router(estimate_graph_router)
+# Session 13 live — the multi-agent flow at /v1/estimate/graph/live (additive).
+app.include_router(estimate_graph_live_router)
+# Session 14 — the supervisor multi-agent flow at /v1/estimate/supervisor (additive).
+app.include_router(estimate_supervisor_router)
 
 
 @app.get("/health")

@@ -1,0 +1,13 @@
+estimation_id: s13-sample_transcript_complex
+checkpointer: postgres
+status: validated
+duration_ms: 28567
+
+node trace:
+  extract_requirements: 4 requirements
+  classify_components: 4 components
+  search_budgets: 20 matches over 4 components
+  generate_estimate: 4 components, total 135h
+  validate_and_consolidate: validated (0 issues)
+
+errors:

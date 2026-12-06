@@ -1,0 +1,42 @@
+SUPERVISOR FLOW (multi-agent, confidence-triggered human gate)
+
+estimation_id : sample_transcript_edge_case
+status        : validated
+confidence    : 0.229
+
+ROUTING (who decided, and why):
+  step 0: -> requirements_extractor [llm] The state has a transcript; the requirements_extractor can extract requirements and components from it, which are currently missing.
+  step 1: -> budget_searcher [llm] We have extracted requirements and components, but we currently have no budget_matches to proceed with the estimate generation, so the budget_searcher needs to act next.
+  step 2: -> estimate_generator [llm] The state includes budget_matches for 5 out of 7 components, and estimate_generator can produce the estimate needed with this data.
+  step 3: -> coherence_validator [llm] The state has an estimate but not a validation, so the coherence_validator can now confirm the estimate's validity.
+  step 4: -> finish [llm] All necessary outputs are in the state: the estimate has been produced and validated.
+
+AUDIT TRAIL (agent / action / outcome):
+  step 1 requirements_extractor extract_requirements -> ok
+  step 1 requirements_extractor classify_components -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator consolidate_estimate -> ok
+  step 4 coherence_validator tool:validate_estimate -> ok
+  step 5 human review_decision -> ok
+
+HUMAN DECISIONS:
+  {'decision': 'approve'}
+
+total_hours   : 190
+confidence    : medium
+
+errors:
+  'Multilingual Support [frontend]' has no historical reference (unbudgeted).
+  'Dedicated HSM Provisioning [infrastructure]' has no historical reference (unbudgeted).
+

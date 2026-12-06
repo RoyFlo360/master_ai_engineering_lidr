@@ -73,3 +73,106 @@ class ConsolidatedEstimate(BaseModel):
     total_hours: int | None = Field(default=None, ge=0)
     confidence: Confidence = "medium"
     reasoning: str = Field(description="Short explanation of the consolidation.")
+
+
+# --------------------------------------------------------------------------- #
+# Session 13 (live) — the multi-agent nodes' LLM I/O models                   #
+# --------------------------------------------------------------------------- #
+Complexity = Literal["low", "medium", "high"]
+
+
+class ComplexityClassification(BaseModel):
+    """Output of ``classifier_agent``: complexity + a reformulated brief."""
+
+    complexity: Complexity = Field(
+        description="How complex the estimation is. 'low' = one simple component; "
+        "'medium' = a few components; 'high' = many disparate components or integrations."
+    )
+    reformulated_transcript: str = Field(
+        min_length=1,
+        description="The transcript rewritten as a clean, self-contained project brief "
+        "in technical English: the components, scope and constraints, small talk "
+        "removed. Never invent scope.",
+    )
+    reasoning: str = Field(description="One line on why that complexity was assigned.")
+
+
+class WeakPoint(BaseModel):
+    """One weakness the analysis agent flags for the human's final review."""
+
+    area: str = Field(description="Module/task or cross-cutting concern the weakness touches.")
+    issue: str = Field(description="What is uncertain, ungrounded or contradictory.")
+    severity: Literal["low", "medium", "high"] = "medium"
+
+
+class ReliabilityReport(BaseModel):
+    """Output of ``analysis_agent``: a data-reliability read of the estimate."""
+
+    overall_confidence: Literal["low", "medium", "high"] = Field(
+        description="Overall confidence in the estimate as a whole."
+    )
+    grounded_task_ratio: float = Field(
+        ge=0.0,
+        le=1.0,
+        description="Fraction of tasks that got hours from a historical match (0..1).",
+    )
+    weak_points: list[WeakPoint] = Field(
+        default_factory=list,
+        description="The specific soft spots the human should check or complete.",
+    )
+    summary: str = Field(description="A short prose read of the estimate's reliability.")
+
+
+class CommercialProposal(BaseModel):
+    """Output of ``proposal_agent``: a client-facing commercial proposal."""
+
+    title: str = Field(description="Proposal title, e.g. the project name.")
+    executive_summary: str = Field(description="2-4 sentences a client executive would read.")
+    scope: list[str] = Field(
+        default_factory=list, description="Bullet scope: the modules/deliverables included."
+    )
+    total_hours: int | None = Field(
+        default=None, ge=0, description="Headline effort, echoed from the validated estimate."
+    )
+    body_markdown: str = Field(
+        description="The full proposal as Markdown, grounded ONLY in the validated estimate."
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Session 14 — the supervisor's routing decision                              #
+# --------------------------------------------------------------------------- #
+SupervisorTarget = Literal[
+    "requirements_extractor",
+    "budget_searcher",
+    "estimate_generator",
+    "coherence_validator",
+    "finish",
+]
+
+
+class SupervisorDecision(BaseModel):
+    """Output of the hand-built supervisor: WHO acts next, and WHY.
+
+    Constraining ``next_agent`` to a ``Literal`` is what keeps an LLM-driven router safe
+    enough to ship: the model cannot invent a destination, only choose among the five
+    the graph knows about. (``LLMWrapper.complete_structured`` exposes no
+    ``temperature``, so the schema — plus the legality guard in ``supervisor.py`` — is
+    where determinism comes from.)
+
+    ``reason`` is not decoration. It is written into ``routing_history`` and is the thing
+    that makes a routing decision auditable; a supervisor that cannot say why it routed
+    somewhere is indistinguishable from a hard-coded pipeline wearing a costume.
+    """
+
+    next_agent: SupervisorTarget = Field(
+        description="The specialist that must act next, or 'finish' when the estimate "
+        "has been produced and validated."
+    )
+    reason: str = Field(
+        description="One line: what the state already contains, what is still missing, "
+        "and why THIS agent is the one that can produce it."
+    )
+    confidence: Confidence = Field(
+        default="medium", description="How sure the router is about this hand-over."
+    )

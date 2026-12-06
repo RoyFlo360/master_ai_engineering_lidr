@@ -1,0 +1,95 @@
+{
+  "estimation_id": "ed0d9443-f332-4523-b0f8-e877621d3beb",
+  "status": "needs_review",
+  "requirements": [
+    "Develop a new logistics platform named RUTA that unifies existing systems.",
+    "Create a backend for order management, route assignment, shipment tracking, and fee calculation.",
+    "Expose an API for the backend to connect with other components.",
+    "Integrate the platform with SAP for billing, customer data, and item master synchronization.",
+    "Map IDocs for SAP integration and set up middleware with retry management.",
+    "Develop a mobile app for drivers on Android and iOS.",
+    "The mobile app must allow drivers to view their daily route, confirm deliveries with signatures and photos, and function offline with synchronization capabilities.",
+    "Create an analytics dashboard with KPIs for on-time deliveries, costs by route, and incidents.",
+    "The analytics dashboard should allow filtering by zone and client and generate alerts for abnormal situations."
+  ],
+  "components": [
+    {
+      "name": "Logistics Backend API",
+      "category": "backend"
+    },
+    {
+      "name": "SAP Integration",
+      "category": "integration"
+    },
+    {
+      "name": "Mobile Driver App",
+      "category": "mobile"
+    },
+    {
+      "name": "Analytics Dashboard",
+      "category": "analytics"
+    }
+  ],
+  "budget_matches": [],
+  "estimate": {
+    "components": [
+      {
+        "name": "Logistics Backend API",
+        "estimated_hours": null,
+        "rationale": "There are no historical references for this component."
+      },
+      {
+        "name": "SAP Integration",
+        "estimated_hours": null,
+        "rationale": "There are no historical references for this component."
+      },
+      {
+        "name": "Mobile Driver App",
+        "estimated_hours": null,
+        "rationale": "There are no historical references for this component."
+      },
+      {
+        "name": "Analytics Dashboard",
+        "estimated_hours": null,
+        "rationale": "There are no historical references for this component."
+      }
+    ],
+    "total_hours": 0,
+    "confidence": "low",
+    "reasoning": "All components lack historical reference data, resulting in an estimate of null hours for each component. Consequently, the total is calculated as 0."
+  },
+  "errors": [
+    "'Logistics Backend API' has no historical reference (unbudgeted).",
+    "'SAP Integration' has no historical reference (unbudgeted).",
+    "'Mobile Driver App' has no historical reference (unbudgeted).",
+    "'Analytics Dashboard' has no historical reference (unbudgeted).",
+    "Total hours is non-positive."
+  ],
+  "events": [
+    {
+      "node": "extract_requirements",
+      "label": "requirements",
+      "message": "9 requirements"
+    },
+    {
+      "node": "classify_components",
+      "label": "components",
+      "message": "4 components"
+    },
+    {
+      "node": "search_budgets",
+      "label": "budget_matches",
+      "message": "0 matches over 4 components"
+    },
+    {
+      "node": "generate_estimate",
+      "label": "estimate",
+      "message": "4 components, total 0h"
+    },
+    {
+      "node": "validate_and_consolidate",
+      "label": "status",
+      "message": "needs_review (5 issues)"
+    }
+  ]
+}

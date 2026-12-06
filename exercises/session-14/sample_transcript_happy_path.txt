@@ -1,0 +1,21 @@
+Cliente: Queremos un portal de proveedores para consultar pedidos y facturas pendientes.
+
+Consultor: ¿Quién lo usará?
+
+Cliente: Unas cuarenta personas del departamento de compras. Es una aplicación web interna.
+
+Consultor: ¿Qué tiene que hacer?
+
+Cliente: Autenticación con nuestro proveedor de identidad corporativo, una lista de pedidos con filtros, y la descarga de facturas en PDF. Nada más.
+
+Consultor: ¿Integraciones?
+
+Cliente: Solo lectura contra nuestro ERP, que ya expone una API REST documentada. No escribimos nada.
+
+Consultor: ¿Y los datos?
+
+Cliente: Tenemos presupuestos de portales similares de los últimos tres años, con horas por pantalla y por integración. El equipo son cuatro desarrolladores senior habituales.
+
+Consultor: Plazos y riesgo.
+
+Cliente: Un trimestre, holgado. El alcance está cerrado y firmado.

@@ -163,13 +163,15 @@ def render_metadata(metadata: dict | None) -> None:
 st.set_page_config(page_title="Software Estimator", page_icon="📊")
 st.title("Software Estimator")
 
-typed_tab, session_tab, rag_tab, agent_tab, graph_tab = st.tabs(
+typed_tab, session_tab, rag_tab, agent_tab, graph_tab, live_graph_tab, supervisor_tab = st.tabs(
     [
         "Typed estimation",
         "Conversational session",
         "Grounded RAG (line citations)",
         "Agentic estimate (manual loop)",
         "Estimation graph (LangGraph)",
+        "Live graph (human-in-the-loop)",
+        "Supervisor (multi-agent)",
     ]
 )
 
@@ -374,6 +376,28 @@ with graph_tab:
     from streamlit_graph_tab import render_graph_tab
 
     render_graph_tab(base_url=API_BASE_URL)
+
+
+# --- tab 6: the live graph with human gates (Session 13 live) ----------------
+
+with live_graph_tab:
+    # Same rule: widget calls live inside render_live_graph_tab. This tab drives the
+    # /v1/estimate/graph/live contract (pause + resume); the fifth drives the pre-work
+    # /v1/estimate/graph contract. Both stay live.
+    from streamlit_live_graph_tab import render_live_graph_tab
+
+    render_live_graph_tab(base_url=API_BASE_URL)
+
+
+# --- tab 7: the supervisor multi-agent flow (Session 14) ---------------------
+
+with supervisor_tab:
+    # Same rule: widget calls live inside render_supervisor_tab. This tab drives the
+    # /v1/estimate/supervisor contract: the model owns the routing, and a
+    # confidence-triggered gate pauses for a person.
+    from streamlit_supervisor_tab import render_supervisor_tab
+
+    render_supervisor_tab(base_url=API_BASE_URL)
 
 
 # --- sidebar ----------------------------------------------------------------

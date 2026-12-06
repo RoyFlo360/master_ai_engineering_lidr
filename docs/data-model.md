@@ -528,7 +528,12 @@ not in `Settings`, which stays the default.
 - **`EstimationState`** (`app/domain/graph/state.py`) — the graph's shared
   `TypedDict` (`total=False`). Accumulator fields carry `Annotated[...,
   operator.add]`: `budget_matches` (`BudgetMatch`), `errors` (`list[str]`) and
-  `events` (`NodeEvent`). `NodeEvent` is `{node, label, message}`.
+  `events` (`NodeEvent`). `NodeEvent` is `{node, label, message}`. Session 13 live
+  adds a FOURTH accumulator, `task_hours`, with a KEYED reducer `merge_task_hours`
+  (dedupe by `(module, task)`, last-write-wins) rather than `operator.add`, plus the
+  plain fields `complexity`, `reformulated_transcript`, `structure`,
+  `approved_modules`, `gate1_decision`, `analysis_report`, `gate2_decision`,
+  `proposal`.
 - **Node LLM models** (`app/domain/graph/schemas.py`) — `RequirementsExtraction`,
   `ComponentClassification`, `ConsolidatedEstimate` (hours, not days;
   `estimated_hours: int | null`, `total_hours: int | null`).
@@ -540,3 +545,37 @@ not in `Settings`, which stays the default.
 - **`TaskHoursEstimate` / `TaskHoursResult` / `HourRange`**
   (`app/generation/rag/schemas.py`) — the per-task consensus output; hours are
   `int | null` and `None` means no analogue (never an invented 0).
+- **Live-graph node LLM models** (`app/domain/graph/schemas.py`, Session 13 live) —
+  `ComplexityClassification` (`complexity`, `reformulated_transcript`, `reasoning`),
+  `ReliabilityReport` (`overall_confidence`, `grounded_task_ratio` 0..1,
+  `weak_points: list[WeakPoint]`, `summary`), `WeakPoint` (`area`, `issue`,
+  `severity`), `CommercialProposal` (`title`, `executive_summary`, `scope`,
+  `total_hours`, `body_markdown`).
+- **Live-graph HTTP contract** (`app/domain/schemas/graph_estimation.py`, Session 13
+  live) — `GraphResumeRequest` (`{decision: dict}`, `extra="forbid"`),
+  `PendingGate` (`gate`, `estimation_id`, `payload`), `GraphRunState` (`state:
+  running|paused|completed`, `pending_gate`, `complexity`, `structure`,
+  `approved_modules`, `task_hours`, `estimate`, `analysis_report`, `proposal`,
+  `status`, `errors`), `ActivityEntry` (`seq`, `node`, `label`, `message`, `ts`),
+  `GraphProgress` (`GraphRunState` + `activity`), `GraphProposalResponse`.
+- **Supervisor state** (`app/domain/graph/supervisor/state.py`, Session 14) —
+  `SupervisorState`, **inheriting** `EstimationState` and adding `AgentContribution`
+  (`step`, `agent`, `action`, `tool`, `outcome` ok|denied|error, `summary`, `args_digest`,
+  `duration_ms`) and `RoutingRecord` (`step`, `next_agent`, `reason`, `source`
+  llm|fallback|limit, `decision_confidence`). Two KEYED reducers: `append_contributions`
+  on `(step, agent, action, args_digest)` and `append_routing` on `step`.
+  `supervisor_steps` is a plain int with NO reducer (one writer).
+  `privilege_violations(state)` is a derived read model over the trail, not a channel.
+- **Supervisor HTTP contract** (`app/domain/schemas/supervisor_estimation.py`, Session
+  14) — `SupervisorEstimateRequest` (`transcript` 100..50 000, `estimation_id` ≤128,
+  `extra="forbid"`), `SupervisorResumeRequest` (`decision` a three-value `Literal`,
+  optional `estimate_overrides`, `note` ≤2000), `PendingHumanReview` (`gate`,
+  `estimation_id`, `reasons`, `confidence`, `threshold`, `estimate`, `validation`),
+  `SupervisorRunState` (`state` paused|completed, `status`, `pending_review`,
+  `estimate`, `confidence`, `requirements`, `components`, `budget_matches`,
+  `validation`, `human_decision`, `routing_history`, `agent_contributions`,
+  `privilege_violations`, `errors`). `status` reads `awaiting_human_review` while paused
+  — DERIVED by `app/domain/graph/supervisor/contract.py`, never stored.
+- **Supervisor routing model** (`app/domain/graph/schemas.py`, Session 14) —
+  `SupervisorTarget` (a five-value `Literal`) and `SupervisorDecision` (`next_agent`,
+  `reason`, `confidence`), the constrained schema the router is asked for.

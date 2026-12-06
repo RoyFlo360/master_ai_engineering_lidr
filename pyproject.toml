@@ -56,6 +56,7 @@ dependencies = [
     "langgraph>=1.2.22",
     "langgraph-checkpoint-postgres>=3.2.1",
     "logfire[fastapi,httpx]>=6.0.1",
+    "psycopg-pool>=3.2",
 ]
 
 [project.scripts]
@@ -123,6 +124,18 @@ source_paths = [
     "app/domain/graph/build.py",
     "app/domain/graph/artifacts.py",
     "app/domain/agent_estimation.py",
+    # Session 13 live: the gate triggers, the fan-out and exit routers, the keyed
+    # reducer and the agents' pure helpers (scripts/mutation_s13.ps1 judges these).
+    "app/domain/graph/agents/_common.py",
+    "app/domain/graph/agents/gates.py",
+    "app/domain/graph/build_live.py",
+    "app/domain/graph/state.py",
+    "app/domain/graph/live_state.py",
+    # Session 14: the router brakes, the gate triggers, the privilege table.
+    "app/domain/graph/supervisor/supervisor.py",
+    "app/domain/graph/supervisor/gate.py",
+    "app/domain/graph/supervisor/privilege.py",
+    "app/domain/graph/supervisor/state.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_rrf_fusion.py",
@@ -150,6 +163,19 @@ pytest_add_cli_args_test_selection = [
     "tests/test_graph_build.py",
     "tests/test_graph_artifacts.py",
     "tests/test_agent_conductor.py",
+    # Session 13 live: the keyed reducer, the fan-out, the gates, the pure helpers.
+    "tests/test_graph_state.py",
+    "tests/test_graph_state_live.py",
+    "tests/test_graph_agents.py",
+    "tests/test_graph_live_flow.py",
+    "tests/test_graph_live_contract.py",
+    "tests/test_graph_live_e2e.py",
+    "tests/test_supervisor_state.py",
+    "tests/test_supervisor_privilege.py",
+    "tests/test_supervisor_agents.py",
+    "tests/test_supervisor_routing.py",
+    "tests/test_supervisor_gate.py",
+    "tests/test_supervisor_e2e.py",
 ]
 also_copy = [
     "alembic.ini", "alembic", "app", "data", "evals", "scripts", "examples", "exercises",

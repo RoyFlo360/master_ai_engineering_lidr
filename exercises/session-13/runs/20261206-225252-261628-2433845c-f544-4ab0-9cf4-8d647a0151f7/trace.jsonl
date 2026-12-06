@@ -1,0 +1,73 @@
+{"node": "classifier_agent", "label": "complexity", "message": "high — The complexity is high due to multiple components including supplier management, invoice processing, automated approvals, ERP integration, and reporting require (6375 ms)"}
+{"node": "structure_agent", "label": "structure", "message": "6 modules / 27 tasks"}
+{"node": "human_gate_structure", "label": "gate1", "message": "6 modules approved"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Core data & access control (suppliers & platform core) / Data model & schema design: 32h (reliability 0.332)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Core data & access control (suppliers & platform core) / Supplier management CRUD & validation: 35h (reliability 0.344)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Core data & access control (suppliers & platform core) / Role-based access control and Azure AD integration: 35h (reliability 0.503)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Core data & access control (suppliers & platform core) / Excel import/migration utility: 23h (reliability 0.42)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Core data & access control (suppliers & platform core) / Reference data management: 38h (reliability 0.377)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice ingestion & automated extraction / Secure PDF upload and storage: 24h (reliability 0.429)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice ingestion & automated extraction / Automated data extraction (OCR): 40h (reliability 0.282)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice ingestion & automated extraction / Low-confidence/unreadable handling and manual review queue: 36h (reliability 0.263)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice ingestion & automated extraction / Validation and duplicate detection: 43h (reliability 0.3)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice ingestion & automated extraction / Attachment versioning and metadata tracking: 32h (reliability 0.234)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval workflow & audit trail / Approval rules implementation: 32h (reliability 0.268)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval workflow & audit trail / Approver UI (minimal for area heads) and admin UI: 33h (reliability 0.261)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval workflow & audit trail / Approval audit trail: 51h (reliability 0.228)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval workflow & audit trail / Business rules enforcement and post-approval handling: 37h (reliability 0.35)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & supervisory dashboard / Aggregation pipelines and materialized datasets: 23h (reliability 0.369)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & supervisory dashboard / Report API and UI with filters: 28h (reliability 0.354)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & supervisory dashboard / Area supervisor dashboard with simple graphs: 39h (reliability 0.498)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & supervisory dashboard / Report export and basic print layout: 22h (reliability 0.532)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP (SAP) integration / Integration specification with SAP team: 53h (reliability 0.327)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP (SAP) integration / Export connector and payload generation: 49h (reliability 0.257)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP (SAP) integration / Error handling, retry and reconciliation tooling: 34h (reliability 0.554)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP (SAP) integration / Integration testing and cutover validation: 48h (reliability 0.285)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Azure deployment, security & compliance / Azure architecture and Infrastructure-as-Code: 38h (reliability 0.354)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Azure deployment, security & compliance / Secrets and identity management: 36h (reliability 0.342)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Azure deployment, security & compliance / Data protection and GDPR controls: 35h (reliability 0.335)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Azure deployment, security & compliance / Operational readiness: CI/CD, monitoring and backups: 25h (reliability 0.282)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Azure deployment, security & compliance / Security validation and compliance review: 38h (reliability 0.345)"}
+{"node": "recover_and_handover", "label": "estimate", "message": "1173.0h over 27 tasks (confidence high, 16 flagged, 9 recovered)"}
+{"node": "analysis_agent", "label": "analysis", "message": "medium confidence, 100% grounded, 9 weak points"}
+{"node": "human_gate_analysis", "label": "gate2", "message": "validated (want_proposal=None)"}
+{"node": "classifier_agent", "label": "complexity", "message": "high — The complexity is high due to multi-component development including user management, invoice processing, approval workflows, ERP integration, and reporting func (4549 ms)"}
+{"node": "structure_agent", "label": "structure", "message": "6 modules / 34 tasks"}
+{"node": "human_gate_structure", "label": "gate1", "message": "6 modules approved"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Supplier Management / Supplier data model and DB schema: 37h (reliability 0.286)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Supplier Management / Supplier CRUD APIs with validation: 36h (reliability 0.286)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Supplier Management / Supplier UI (list, detail, edit, search): 28h (reliability 0.329)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Supplier Management / Bulk import / Excel migration for suppliers: 22h (reliability 0.389)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Supplier Management / Duplicate detection and merge/resolve tool: 43h (reliability 0.267)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Supplier Management / Supplier change audit trail: no analogue"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice Processing & Extraction / PDF upload UI and bulk import: 25h (reliability 0.462)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice Processing & Extraction / Secure storage and metadata indexing: 32h (reliability 0.252)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice Processing & Extraction / Automated extraction pipeline (Form Recognizer): 40h (reliability 0.278)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice Processing & Extraction / Asynchronous processing and retry (queue): 37h (reliability 0.442)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice Processing & Extraction / Flagging and manual review UI: 26h (reliability 0.342)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Invoice Processing & Extraction / Bulk invoice migration and duplicate detection: 50h (reliability 0.267)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval Workflow / Approval engine with threshold rules: no analogue"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval Workflow / Approver worklist and actions UI: 28h (reliability 0.277)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval Workflow / Audit log of approvals: no analogue"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval Workflow / Invoice lifecycle state machine: 38h (reliability 0.244)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval Workflow / Notification and reminder hooks: 24h (reliability 0.311)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Approval Workflow / Return/rework and dispute handling: 39h (reliability 0.233)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP Integration (SAP) / SAP integration requirements workshop: 45h (reliability 0.264)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP Integration (SAP) / Export generator and mapping engine: 46h (reliability 0.227)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP Integration (SAP) / Secure transport and delivery: 45h (reliability 0.277)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP Integration (SAP) / Reconciliation and error handling: 47h (reliability 0.388)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "ERP Integration (SAP) / Admin export dashboard and audit: 22h (reliability 0.46)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & Dashboard / Aggregation layer and materialized views: 23h (reliability 0.358)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & Dashboard / Dashboard UI and visualizations: 36h (reliability 0.434)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & Dashboard / Ad-hoc reports and exports: 22h (reliability 0.553)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & Dashboard / Access controls and data masking for PII: 36h (reliability 0.369)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Reporting & Dashboard / Performance tuning and caching for reports: 39h (reliability 0.432)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Platform, Security & Azure Deployment / Architecture and IaC provisioning: 38h (reliability 0.339)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Platform, Security & Azure Deployment / Authentication, authorization and RBAC: 35h (reliability 0.463)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Platform, Security & Azure Deployment / Data protection: encryption and key management: 36h (reliability 0.323)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Platform, Security & Azure Deployment / Monitoring, logging and incident runbooks: 26h (reliability 0.31)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Platform, Security & Azure Deployment / Compliance and data protection controls: 30h (reliability 0.297)"}
+{"node": "estimate_task_hours", "label": "task_hours", "message": "Platform, Security & Azure Deployment / CI/CD, capacity planning and HA operations: 50h (reliability 0.314)"}
+{"node": "recover_and_handover", "label": "estimate", "message": "1081.0h over 34 tasks (confidence medium, 39 flagged, 8 recovered)"}
+{"node": "analysis_agent", "label": "analysis", "message": "medium confidence, 91% grounded, 7 weak points"}
+{"node": "human_gate_analysis", "label": "gate2", "message": "validated (want_proposal=None)"}

@@ -1,0 +1,5 @@
+{"step": 0, "next_agent": "requirements_extractor", "reason": "Current state has a transcript but lacks requirements and components; the requirements extractor can produce them from the transcript.", "source": "llm", "decision_confidence": "high"}
+{"step": 1, "next_agent": "budget_searcher", "reason": "The state has components but no budget matches; budget_searcher needs to find historical budget references for those components.", "source": "llm", "decision_confidence": "high"}
+{"step": 2, "next_agent": "estimate_generator", "reason": "The state has budget_matches for 4 out of 6 components, and the estimate_generator is needed to produce the estimate from these matches.", "source": "llm", "decision_confidence": "high"}
+{"step": 3, "next_agent": "coherence_validator", "reason": "The state has an estimate produced, but validation has not been run yet, and the coherence_validator is the only agent that can validate the estimate.", "source": "llm", "decision_confidence": "medium"}
+{"step": 4, "next_agent": "finish", "reason": "The estimate has been produced and validated, so the process is complete.", "source": "llm", "decision_confidence": "medium"}

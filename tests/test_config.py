@@ -114,3 +114,42 @@ def test_each_streamlit_client_shows_the_shared_fallback_default(client_name: st
     assert 'getenv("FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)' in source
     assert "claude-haiku" not in source
     assert "from app.config import DEFAULT_FALLBACK_MODEL" in source
+
+
+def test_the_structure_effort_mapping_is_a_dict_by_default():
+    settings = Settings(_env_file=None, DEEPSEEK_API_KEY="k")
+    assert settings.GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY == {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+    }
+
+
+def test_the_structure_effort_mapping_accepts_json_from_the_environment(monkeypatch):
+    """The documented ``.env`` knob must work: env values are JSON-decoded."""
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY", '{"high":"low"}')
+    settings = Settings(_env_file=None)
+    assert settings.GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY == {"high": "low"}
+
+
+def test_the_structure_effort_mapping_accepts_a_json_kwarg():
+    """Init kwargs are NOT decoded by pydantic-settings, so the validator handles them.
+
+    ``tests/factories.build_settings`` and many tests construct ``Settings`` with
+    kwargs; a JSON string there would otherwise raise ``dict_type``.
+    """
+    settings = Settings(
+        _env_file=None,
+        DEEPSEEK_API_KEY="k",
+        GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY='{"high":"low"}',
+    )
+    assert settings.GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY == {"high": "low"}
+
+
+def test_a_malformed_structure_effort_mapping_fails_loudly(monkeypatch):
+    """A typo must crash startup, not silently fall back to the default mapping."""
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("GRAPH_STRUCTURE_EFFORT_BY_COMPLEXITY", "not-json")
+    with pytest.raises(Exception):
+        Settings(_env_file=None)

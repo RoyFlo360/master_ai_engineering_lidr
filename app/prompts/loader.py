@@ -208,3 +208,13 @@ def render_graph_system_prompt(stage: str, version: str = "v1") -> str:
     """
     return _env.get_template(f"graph/{version}/{stage}.j2").render()
 
+
+def render_graph_agent_system_prompt(stage: str, version: str = "v1") -> str:
+    """Render a live agent node's system prompt (Session 13 live).
+
+    ``stage`` is ``"classifier"`` or ``"analysis"``; the template lives under
+    ``graph_agents/<version>/<stage>.j2``. Like the pre-work renderer, the user
+    message is data and is built by the node — never concatenated here.
+    """
+    return _env.get_template(f"graph_agents/{version}/{stage}.j2").render()
+

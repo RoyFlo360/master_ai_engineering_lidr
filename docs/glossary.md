@@ -365,6 +365,82 @@ floor returns `has_match=False` and **no hours** — never an invented `0`.
 neighbours disagree (coefficient of variation above the threshold) the estimate
 reports a low/high range instead of a false point. Gated by `SYNTHESIS_ENABLED`.
 
+--- Session 13 live (the multi-agent flow) ---
+
+**Live graph** — the multi-agent estimation flow at `POST /v1/estimate/graph/live`
+(`app/domain/graph/build_live.py`). It is a SECOND compiled graph beside the pre-work
+one, over the same `EstimationState` and checkpointer; `build.py` and its route are
+unchanged.
+
+**`Send` fan-out** — LangGraph's dynamic dispatch: `fan_out_hours` emits one
+`Send("estimate_task_hours", {module, task, description})` per approved task, so the
+per-task hours run in parallel and join at `recover_and_handover`.
+
+**Keyed reducer** — a reducer that replaces rather than appends,
+`merge_task_hours(existing, new)` keyed on `(module, task)`. It makes the per-task
+hours accumulator idempotent across a resume that re-enters a fan-out branch; a plain
+`operator.add` would append a duplicate row per task on every human pause.
+
+**Human gate / `interrupt()`** — a node that pauses the graph and surfaces a payload
+for a person (`app/domain/graph/agents/gates.py`): gate 1 reviews the module→task
+structure, gate 2 validates the estimate. The gate calls `interrupt()` FIRST, then
+writes; a resume RE-EXECUTES the node, so any write above the interrupt would run
+twice.
+
+**Resume / `Command(resume=…)`** — how a paused run continues. The run's state is held
+by the checkpointer under `thread_id = s13l:<estimation_id>`; `POST …/resume` feeds the
+human's decision back and the graph proceeds to the next gate or `END`. Resuming a run
+with nothing pending is a 409.
+
+**`awaiting_human_review`** — the `status` a paused run reports. It is DERIVED by
+`live_state.build_run_state` from the snapshot's `next` + `interrupts`, never stored,
+because the run is genuinely mid-node while paused.
+
+**Activity feed** — the per-agent lines a "watch the agents work" panel polls
+(`app/domain/graph/activity.py`): `describe_node` turns one finished node's update into
+a readable line, stored in Redis (or in-process) and served by `GET …/progress`.
+
+**Persona** — a short character framing appended to an agent's system prompt
+(`app/domain/graph/personas.py`), toggled by `GRAPH_PERSONAS_ENABLED`. It never
+replaces the task instructions and cannot change the output shape.
+
+**Estimation report** — the deliverable the live flow produces, rendered by
+`streamlit_live_graph_tab`: headline metrics (total hours, tasks, grounded ratio,
+confidence), one section per module with a subtotal, the reliability narrative, the
+weak points, and a copyable Markdown document (`estimate_markdown`). It is a CLIENT:
+every number is the API's, and the module subtotals must sum to `total_hours`.
+
+**Open run** — the tab's recovery path. `st.session_state` does not survive a
+Streamlit restart, so a paused run is reopened from the checkpointer by
+`estimation_id` (`parse_run_id` accepts an id or a pasted route URL) through
+`GET …/state`. The run is never lost; only the tab's pointer to it is.
+
+--- Session 14 (the supervisor) ---
+
+**Supervisor** — the node that decides WHICH agent acts next. In Session 13 the order was
+written in `build.py`; here the model chooses it, caged by three deterministic brakes: a
+step budget, a legality guard (inputs exist, the agent has not acted) and a fallback
+ladder. Every decision lands in `routing_history` with its `reason` and its `source`
+(`llm` / `fallback` / `limit`).
+
+**Least privilege** — `AGENT_PRIVILEGES`, a declarative table of what each agent may
+call: the extractor nothing, the searcher `search_budgets`, the generator
+`calculate_estimate`, the validator `validate_estimate`, the supervisor nothing.
+`guarded_dispatch` checks it BEFORE executing; a denied call never reaches the tool.
+
+**Audit trail** — `agent_contributions`: one row per action (model call, tool call or
+denial), keyed on `(step, agent, action, args_digest)`. Keyed, not concatenated, because
+`interrupt()` re-executes the gate on resume.
+
+**Trigger conditions** — the three signals that pause the supervisor: confidence below
+`SUPERVISOR_CONFIDENCE_THRESHOLD`, a component outside its references' range, or fewer
+than `SUPERVISOR_MIN_GROUNDED_RATIO` of the components having any precedent. The
+confidence is deterministic: the model's label scaled by grounding and penalised per
+issue.
+
+**`awaiting_human_review` (supervisor)** — the `status` a paused supervisor run reports;
+derived by `app/domain/graph/supervisor/contract.py` from the snapshot, never stored.
+
 ## Other
 
 **Guardrail** — an input or output check. Input: moderation, prompt-injection regexes,

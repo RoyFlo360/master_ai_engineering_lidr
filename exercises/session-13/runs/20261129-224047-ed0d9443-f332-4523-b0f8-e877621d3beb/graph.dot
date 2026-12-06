@@ -1,0 +1,17 @@
+digraph estimation_graph {
+  rankdir=LR;
+  "extract_requirements";
+  "classify_components";
+  "search_budgets";
+  "generate_estimate";
+  "validate_and_consolidate";
+  "START" -> "extract_requirements";
+  "extract_requirements" -> "classify_components";
+  "classify_components" -> "search_budgets";
+  "search_budgets" -> "generate_estimate";
+  "generate_estimate" -> "validate_and_consolidate";
+  "validate_and_consolidate" -> "validated";
+  "validate_and_consolidate" -> "needs_review";
+  "validated" -> "END";
+  "needs_review" -> "END";
+}

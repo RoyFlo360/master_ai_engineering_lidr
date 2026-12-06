@@ -1,0 +1,32 @@
+estimation_id : 1c744248-256b-458a-baa3-db53b8603be2
+state         : completed (validated)
+confidence    : 0.414
+total         : 213h over 7 components
+routing steps : 5   denied calls: 0
+
+routing:
+  step 0: -> requirements_extractor [llm] The state has a transcript but no requirements or components extracted, so the requirements_extractor is needed to progress by extracting them from the transcript.
+  step 1: -> budget_searcher [llm] The state has components but no budget matches yet, and budget_searcher is needed to find references for those components.
+  step 2: -> estimate_generator [llm] The state contains budget_matches for 6 components but the estimate has not been produced yet, so the estimate_generator can act to consolidate the estimate using the available budget_matches.
+  step 3: -> coherence_validator [llm] The state contains the estimate, but it lacks validation, making the coherence_validator the only one that can provide it.
+  step 4: -> finish [llm] All required outputs (estimate and validation) are already produced, and there are no further actions needed.
+
+audit:
+  step 1 requirements_extractor extract_requirements -> ok
+  step 1 requirements_extractor classify_components -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator consolidate_estimate -> ok
+  step 4 coherence_validator tool:validate_estimate -> ok
+  step 5 human review_decision -> ok

@@ -1,0 +1,5 @@
+estimation_id: 85b7e4d1-0759-44ae-a4d6-8ca2c3f40e38
+state: completed
+status: validated
+pending_review: -
+thread_id: s14:85b7e4d1-0759-44ae-a4d6-8ca2c3f40e38

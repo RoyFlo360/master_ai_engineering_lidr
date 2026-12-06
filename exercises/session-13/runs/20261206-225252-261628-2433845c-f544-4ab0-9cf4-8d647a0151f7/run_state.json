@@ -1,0 +1,3425 @@
+{
+  "estimation_id": "2433845c-f544-4ab0-9cf4-8d647a0151f7",
+  "state": "completed",
+  "pending_gate": null,
+  "complexity": "high",
+  "structure": {
+    "modules": [
+      {
+        "name": "Supplier Management",
+        "description": "Store and administer supplier master data (name, CIF, contacts, bank account) and migrate existing Excel supplier lists.",
+        "tasks": [
+          {
+            "name": "Supplier data model and DB schema",
+            "description": "Design relational schema for suppliers including name, CIF (tax ID), contacts, IBAN, linked cost centers, attachments, source provenance and audit metadata."
+          },
+          {
+            "name": "Supplier CRUD APIs with validation",
+            "description": "Implement REST endpoints for create/read/update/delete with server-side validation (CIF format, IBAN check, uniqueness) and error reporting."
+          },
+          {
+            "name": "Supplier UI (list, detail, edit, search)",
+            "description": "Build web UI screens for supplier list, detail, create/edit, search and filtering; include attachment management and quick link to related invoices."
+          },
+          {
+            "name": "Bulk import / Excel migration for suppliers",
+            "description": "Implement import tool to map current Excel columns to the supplier model, validate rows, provide preview/error report and create/merge records."
+          },
+          {
+            "name": "Duplicate detection and merge/resolve tool",
+            "description": "Implement duplicate detection (fuzzy name, CIF, IBAN) with UI to review and merge or mark exceptions."
+          },
+          {
+            "name": "Supplier change audit trail",
+            "description": "Persist immutable audit records for supplier create/modify/delete and attachment changes (user, timestamp, diff) for compliance."
+          }
+        ]
+      },
+      {
+        "name": "Invoice Processing & Extraction",
+        "description": "Capture PDFs, extract structured invoice data automatically, store artifacts and surface invoices needing manual review.",
+        "tasks": [
+          {
+            "name": "PDF upload UI and bulk import",
+            "description": "Implement single and bulk PDF upload UI (drag/drop, zip/CSV mapping), client-side validation (file type/size) and upload progress."
+          },
+          {
+            "name": "Secure storage and metadata indexing",
+            "description": "Store source PDFs in Azure Blob Storage; record metadata and extracted fields in Azure SQL (or equivalent) with strong access controls and linkage to supplier records."
+          },
+          {
+            "name": "Automated extraction pipeline (Form Recognizer)",
+            "description": "Integrate Azure Form Recognizer (or equivalent) to extract invoice number, supplier, invoice date, total amount and confidence scores; persist raw OCR output and structured fields."
+          },
+          {
+            "name": "Asynchronous processing and retry (queue)",
+            "description": "Implement background pipeline using Azure Service Bus / Functions (or Durable Functions) for extraction jobs, retries, throttling and scaling to handle peak load."
+          },
+          {
+            "name": "Flagging and manual review UI",
+            "description": "Flag invoices when required fields are missing or extraction confidence is low; provide a reviewer UI showing PDF, extracted fields, edit/correct, approve corrected values and re-run extraction."
+          },
+          {
+            "name": "Bulk invoice migration and duplicate detection",
+            "description": "Provide import and reconciliation job for legacy Excel invoices, detect duplicates (supplier+invoice number+amount, fuzzy matches), surface conflicts for resolution."
+          }
+        ]
+      },
+      {
+        "name": "Approval Workflow",
+        "description": "Business rules and user flows for two-step approvals, history and lifecycle management.",
+        "tasks": [
+          {
+            "name": "Approval engine with threshold rules",
+            "description": "Implement workflow enforcing two-level rules: invoices above 5,000 EUR require area manager approval; invoices above 20,000 EUR require financial director approval; support configurable approver resolution by area and cost center."
+          },
+          {
+            "name": "Approver worklist and actions UI",
+            "description": "Build approver inbox with approve/reject/return actions, ability to add comments and attachments, view invoice PDF and history, and mark delegation/substitute approvers."
+          },
+          {
+            "name": "Audit log of approvals",
+            "description": "Persist immutable approval history entries with user id, role, decision, timestamp, comments and link to invoice record for traceability."
+          },
+          {
+            "name": "Invoice lifecycle state machine",
+            "description": "Implement state transitions (draft, submitted, pending-approval, approved-level-1, approved-level-2, exported, rejected) with guards and visible state in UI."
+          },
+          {
+            "name": "Notification and reminder hooks",
+            "description": "Implement notification hooks (email/Teams/webhook) for submission, approval requests, reminders and escalation for overdue approvals; templates configurable by admin."
+          },
+          {
+            "name": "Return/rework and dispute handling",
+            "description": "Provide mechanism to return invoices to submitter for correction, track rework cycles and surface disputes in the history."
+          }
+        ]
+      },
+      {
+        "name": "ERP Integration (SAP)",
+        "description": "Export approved invoices to SAP for accounting and reconcile export results.",
+        "tasks": [
+          {
+            "name": "SAP integration requirements workshop",
+            "description": "Run sessions with client SAP/IT to define required payload format(s), transport method (IDoc/CSV/SFTP/API/OData) and acknowledgment semantics."
+          },
+          {
+            "name": "Export generator and mapping engine",
+            "description": "Implement configurable mapping to generate SAP payloads from approved invoice records (fields mapping, cost center mapping, VAT treatment), with validation rules and dry-run mode."
+          },
+          {
+            "name": "Secure transport and delivery",
+            "description": "Implement secure transfer (SFTP client or mutual-TLS HTTPS call) with retries, logging and alerting; use managed identities or certificate-based auth as required."
+          },
+          {
+            "name": "Reconciliation and error handling",
+            "description": "Process SAP acknowledgments/errors, mark invoices as exported/failed, provide retry and manual re-export paths and record reconciliation events."
+          },
+          {
+            "name": "Admin export dashboard and audit",
+            "description": "Admin UI to view export history, payloads, delivery status, error details and to manually trigger or re-submit exports."
+          }
+        ]
+      },
+      {
+        "name": "Reporting & Dashboard",
+        "description": "Aggregate data and visualise expenses by supplier, month and cost center with exportable reports.",
+        "tasks": [
+          {
+            "name": "Aggregation layer and materialized views",
+            "description": "Design and implement aggregated tables or scheduled ETL to compute totals by supplier, month and cost center for performant reporting."
+          },
+          {
+            "name": "Dashboard UI and visualizations",
+            "description": "Build a simple dashboard with basic charts (time series, supplier ranking, cost center breakdown), filters (date range, supplier, cost center) and drill-down to invoice lists."
+          },
+          {
+            "name": "Ad-hoc reports and exports",
+            "description": "Provide CSV/PDF export for report queries, scheduled report delivery and on-demand downloadable datasets for accounting."
+          },
+          {
+            "name": "Access controls and data masking for PII",
+            "description": "Enforce role-based visibility on reports and apply masking or redaction of personal data where required by data protection rules."
+          },
+          {
+            "name": "Performance tuning and caching for reports",
+            "description": "Implement query optimization, indexes and caching layer for dashboard responsiveness at expected load."
+          }
+        ]
+      },
+      {
+        "name": "Platform, Security & Azure Deployment",
+        "description": "Azure-hosted infrastructure, security controls and operational practices to meet scale and data-protection constraints.",
+        "tasks": [
+          {
+            "name": "Architecture and IaC provisioning",
+            "description": "Define target architecture and provide Infrastructure-as-Code (ARM/Bicep or Terraform) to provision App Service/AKS, Azure SQL, Blob Storage, Service Bus, Cognitive Services (Form Recognizer) and Key Vault."
+          },
+          {
+            "name": "Authentication, authorization and RBAC",
+            "description": "Integrate with Azure AD for SSO, implement role-based access controls for application functions and approver roles, and apply least-privilege for service identities."
+          },
+          {
+            "name": "Data protection: encryption and key management",
+            "description": "Implement encryption at rest and in transit (TDE, Blob encryption), use Key Vault for keys/secrets, and ensure managed identities for secret access."
+          },
+          {
+            "name": "Monitoring, logging and incident runbooks",
+            "description": "Configure Azure Monitor / Log Analytics for telemetry, access and audit logs, alerts for failures or suspicious activity and runbooks for backup/restore and common incidents."
+          },
+          {
+            "name": "Compliance and data protection controls",
+            "description": "Implement GDPR controls: data minimization, retention policy, pseudonymization options for reports, produce a compliance checklist/DPIA input and record processing activities."
+          },
+          {
+            "name": "CI/CD, capacity planning and HA operations",
+            "description": "Implement CI/CD pipelines (GitHub Actions/Azure DevOps), testing and staging deployments, plan scaling for 2–3k invoices/month (queue depth, worker sizing), backups and high-availability configuration."
+          }
+        ]
+      }
+    ],
+    "confidence": "high",
+    "reasoning": "The brief specifies six clear functional areas: supplier master data, PDF invoice capture with automatic extraction (and manual review), two-level approval rules with historical logs, SAP export, reporting/dashboard, and Azure hosting/compliance. Modules map directly to those areas. Tasks cover concrete deliverables (DB schema, APIs, UI screens, Azure Form Recognizer integration, asynchronous queue processing, approval engine with thresholds, SAP export mapping/transport, aggregation for reports, and IaC/security controls). Unspecified SAP transport details and integration specifics are handled via an explicit workshop task. Scalable background processing and queueing are included to meet ~2–3k invoices/month. Confidence is high because the brief contains specific functional and non-functional constraints; a few low-level integration details will require client input (captured as tasks)."
+  },
+  "approved_modules": [
+    {
+      "name": "Supplier Management",
+      "tasks": [
+        {
+          "name": "Supplier data model and DB schema",
+          "description": "Design relational schema for suppliers including name, CIF (tax ID), contacts, IBAN, linked cost centers, attachments, source provenance and audit metadata."
+        },
+        {
+          "name": "Supplier CRUD APIs with validation",
+          "description": "Implement REST endpoints for create/read/update/delete with server-side validation (CIF format, IBAN check, uniqueness) and error reporting."
+        },
+        {
+          "name": "Supplier UI (list, detail, edit, search)",
+          "description": "Build web UI screens for supplier list, detail, create/edit, search and filtering; include attachment management and quick link to related invoices."
+        },
+        {
+          "name": "Bulk import / Excel migration for suppliers",
+          "description": "Implement import tool to map current Excel columns to the supplier model, validate rows, provide preview/error report and create/merge records."
+        },
+        {
+          "name": "Duplicate detection and merge/resolve tool",
+          "description": "Implement duplicate detection (fuzzy name, CIF, IBAN) with UI to review and merge or mark exceptions."
+        },
+        {
+          "name": "Supplier change audit trail",
+          "description": "Persist immutable audit records for supplier create/modify/delete and attachment changes (user, timestamp, diff) for compliance."
+        }
+      ]
+    },
+    {
+      "name": "Invoice Processing & Extraction",
+      "tasks": [
+        {
+          "name": "PDF upload UI and bulk import",
+          "description": "Implement single and bulk PDF upload UI (drag/drop, zip/CSV mapping), client-side validation (file type/size) and upload progress."
+        },
+        {
+          "name": "Secure storage and metadata indexing",
+          "description": "Store source PDFs in Azure Blob Storage; record metadata and extracted fields in Azure SQL (or equivalent) with strong access controls and linkage to supplier records."
+        },
+        {
+          "name": "Automated extraction pipeline (Form Recognizer)",
+          "description": "Integrate Azure Form Recognizer (or equivalent) to extract invoice number, supplier, invoice date, total amount and confidence scores; persist raw OCR output and structured fields."
+        },
+        {
+          "name": "Asynchronous processing and retry (queue)",
+          "description": "Implement background pipeline using Azure Service Bus / Functions (or Durable Functions) for extraction jobs, retries, throttling and scaling to handle peak load."
+        },
+        {
+          "name": "Flagging and manual review UI",
+          "description": "Flag invoices when required fields are missing or extraction confidence is low; provide a reviewer UI showing PDF, extracted fields, edit/correct, approve corrected values and re-run extraction."
+        },
+        {
+          "name": "Bulk invoice migration and duplicate detection",
+          "description": "Provide import and reconciliation job for legacy Excel invoices, detect duplicates (supplier+invoice number+amount, fuzzy matches), surface conflicts for resolution."
+        }
+      ]
+    },
+    {
+      "name": "Approval Workflow",
+      "tasks": [
+        {
+          "name": "Approval engine with threshold rules",
+          "description": "Implement workflow enforcing two-level rules: invoices above 5,000 EUR require area manager approval; invoices above 20,000 EUR require financial director approval; support configurable approver resolution by area and cost center."
+        },
+        {
+          "name": "Approver worklist and actions UI",
+          "description": "Build approver inbox with approve/reject/return actions, ability to add comments and attachments, view invoice PDF and history, and mark delegation/substitute approvers."
+        },
+        {
+          "name": "Audit log of approvals",
+          "description": "Persist immutable approval history entries with user id, role, decision, timestamp, comments and link to invoice record for traceability."
+        },
+        {
+          "name": "Invoice lifecycle state machine",
+          "description": "Implement state transitions (draft, submitted, pending-approval, approved-level-1, approved-level-2, exported, rejected) with guards and visible state in UI."
+        },
+        {
+          "name": "Notification and reminder hooks",
+          "description": "Implement notification hooks (email/Teams/webhook) for submission, approval requests, reminders and escalation for overdue approvals; templates configurable by admin."
+        },
+        {
+          "name": "Return/rework and dispute handling",
+          "description": "Provide mechanism to return invoices to submitter for correction, track rework cycles and surface disputes in the history."
+        }
+      ]
+    },
+    {
+      "name": "ERP Integration (SAP)",
+      "tasks": [
+        {
+          "name": "SAP integration requirements workshop",
+          "description": "Run sessions with client SAP/IT to define required payload format(s), transport method (IDoc/CSV/SFTP/API/OData) and acknowledgment semantics."
+        },
+        {
+          "name": "Export generator and mapping engine",
+          "description": "Implement configurable mapping to generate SAP payloads from approved invoice records (fields mapping, cost center mapping, VAT treatment), with validation rules and dry-run mode."
+        },
+        {
+          "name": "Secure transport and delivery",
+          "description": "Implement secure transfer (SFTP client or mutual-TLS HTTPS call) with retries, logging and alerting; use managed identities or certificate-based auth as required."
+        },
+        {
+          "name": "Reconciliation and error handling",
+          "description": "Process SAP acknowledgments/errors, mark invoices as exported/failed, provide retry and manual re-export paths and record reconciliation events."
+        },
+        {
+          "name": "Admin export dashboard and audit",
+          "description": "Admin UI to view export history, payloads, delivery status, error details and to manually trigger or re-submit exports."
+        }
+      ]
+    },
+    {
+      "name": "Reporting & Dashboard",
+      "tasks": [
+        {
+          "name": "Aggregation layer and materialized views",
+          "description": "Design and implement aggregated tables or scheduled ETL to compute totals by supplier, month and cost center for performant reporting."
+        },
+        {
+          "name": "Dashboard UI and visualizations",
+          "description": "Build a simple dashboard with basic charts (time series, supplier ranking, cost center breakdown), filters (date range, supplier, cost center) and drill-down to invoice lists."
+        },
+        {
+          "name": "Ad-hoc reports and exports",
+          "description": "Provide CSV/PDF export for report queries, scheduled report delivery and on-demand downloadable datasets for accounting."
+        },
+        {
+          "name": "Access controls and data masking for PII",
+          "description": "Enforce role-based visibility on reports and apply masking or redaction of personal data where required by data protection rules."
+        },
+        {
+          "name": "Performance tuning and caching for reports",
+          "description": "Implement query optimization, indexes and caching layer for dashboard responsiveness at expected load."
+        }
+      ]
+    },
+    {
+      "name": "Platform, Security & Azure Deployment",
+      "tasks": [
+        {
+          "name": "Architecture and IaC provisioning",
+          "description": "Define target architecture and provide Infrastructure-as-Code (ARM/Bicep or Terraform) to provision App Service/AKS, Azure SQL, Blob Storage, Service Bus, Cognitive Services (Form Recognizer) and Key Vault."
+        },
+        {
+          "name": "Authentication, authorization and RBAC",
+          "description": "Integrate with Azure AD for SSO, implement role-based access controls for application functions and approver roles, and apply least-privilege for service identities."
+        },
+        {
+          "name": "Data protection: encryption and key management",
+          "description": "Implement encryption at rest and in transit (TDE, Blob encryption), use Key Vault for keys/secrets, and ensure managed identities for secret access."
+        },
+        {
+          "name": "Monitoring, logging and incident runbooks",
+          "description": "Configure Azure Monitor / Log Analytics for telemetry, access and audit logs, alerts for failures or suspicious activity and runbooks for backup/restore and common incidents."
+        },
+        {
+          "name": "Compliance and data protection controls",
+          "description": "Implement GDPR controls: data minimization, retention policy, pseudonymization options for reports, produce a compliance checklist/DPIA input and record processing activities."
+        },
+        {
+          "name": "CI/CD, capacity planning and HA operations",
+          "description": "Implement CI/CD pipelines (GitHub Actions/Azure DevOps), testing and staging deployments, plan scaling for 2–3k invoices/month (queue depth, worker sizing), backups and high-availability configuration."
+        }
+      ]
+    }
+  ],
+  "task_hours": [
+    {
+      "module": "Core data & access control (suppliers & platform core)",
+      "task": "Data model & schema design",
+      "description": "Design normalized schema for suppliers, invoices, approvals, cost centers and users; define indexes, constraints and queries optimized for reporting and 2k–3k invoices/month.",
+      "estimated_hours": 36,
+      "reliability": 0.845,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5193257982873544
+        },
+        {
+          "chunk_id": 10944,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 45,
+          "distance": 0.5244833432988361
+        },
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.5436035770724741
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.5436470449797395
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.5439933426022259
+        }
+      ]
+    },
+    {
+      "module": "Core data & access control (suppliers & platform core)",
+      "task": "Supplier management CRUD & validation",
+      "description": "API and UI to register/manage suppliers (name, CIF, contact details, bank account); implement IBAN/CIF format checks, duplicate detection and supplier search/filter.",
+      "estimated_hours": 77,
+      "reliability": 0.382,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.520383092207181
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.5232519335065213
+        },
+        {
+          "chunk_id": 11021,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 42,
+          "distance": 0.5449948632521366
+        },
+        {
+          "chunk_id": 11076,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 45,
+          "distance": 0.5453944675665514
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5455541280404259
+        }
+      ]
+    },
+    {
+      "module": "Core data & access control (suppliers & platform core)",
+      "task": "Role-based access control and Azure AD integration",
+      "description": "Define roles (data-entry/admin, area head approver/report-only, financial director approver, auditor); integrate Azure AD SSO and enforce RBAC on APIs/UI so area heads have minimal UI surface consistent with brief.",
+      "estimated_hours": 35,
+      "reliability": 0.503,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.4197237800106467
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.4245745926302903
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.4513583641072084
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.4562701402191074
+        },
+        {
+          "chunk_id": 10994,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.4691086970374926
+        }
+      ]
+    },
+    {
+      "module": "Core data & access control (suppliers & platform core)",
+      "task": "Excel import/migration utility",
+      "description": "Tool to map, validate and import existing Excel supplier/invoice data with preview, deduplication rules and import error reporting to support cutover from the current Excel process.",
+      "estimated_hours": 23,
+      "reliability": 0.42,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5075551020183844
+        },
+        {
+          "chunk_id": 11055,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.527385669685952
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.5360039444656105
+        },
+        {
+          "chunk_id": 11033,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 22,
+          "distance": 0.5503657973208569
+        },
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.5624088007287205
+        }
+      ]
+    },
+    {
+      "module": "Core data & access control (suppliers & platform core)",
+      "task": "Reference data management",
+      "description": "Manage cost center and other master data used by validation and reporting; provide lookup APIs and integrity checks.",
+      "estimated_hours": 38,
+      "reliability": 0.377,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.5764309515989042
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.5797642209077025
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6053088380427041
+        },
+        {
+          "chunk_id": 11046,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 41,
+          "distance": 0.6053715616010948
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.6080645185424423
+        }
+      ]
+    },
+    {
+      "module": "Invoice ingestion & automated extraction",
+      "task": "Secure PDF upload and storage",
+      "description": "Endpoints and UI for single and bulk PDF upload; store originals in secure blob storage with metadata, content-type/size validation and access controls.",
+      "estimated_hours": 24,
+      "reliability": 0.429,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.4244110839801696
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.43183255216812055
+        },
+        {
+          "chunk_id": 10965,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 21,
+          "distance": 0.4502600269189002
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.4526812796099293
+        },
+        {
+          "chunk_id": 11008,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 18,
+          "distance": 0.4657845277915933
+        }
+      ]
+    },
+    {
+      "module": "Invoice ingestion & automated extraction",
+      "task": "Automated data extraction (OCR)",
+      "description": "Integrate OCR (e.g., Azure Form Recognizer or equivalent) to extract invoice amount, invoice date, supplier and invoice number with confidence scoring and structured output.",
+      "estimated_hours": 38,
+      "reliability": 0.596,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.4830312999998385
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.49757035297812735
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.4996171490854281
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5062613895237623
+        },
+        {
+          "chunk_id": 10987,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 59,
+          "distance": 0.536435844034372
+        }
+      ]
+    },
+    {
+      "module": "Invoice ingestion & automated extraction",
+      "task": "Low-confidence/unreadable handling and manual review queue",
+      "description": "Queue invoices that OCR cannot read or with low confidence; provide reviewer UI to correct extracted fields, accept/reject results and reprocess.",
+      "estimated_hours": 32,
+      "reliability": 0.513,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.5571580645459545
+        },
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5576683418797604
+        },
+        {
+          "chunk_id": 11045,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 38,
+          "distance": 0.5681618395682637
+        },
+        {
+          "chunk_id": 10965,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 21,
+          "distance": 0.5691168696885565
+        },
+        {
+          "chunk_id": 11028,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 33,
+          "distance": 0.5713910643930129
+        }
+      ]
+    },
+    {
+      "module": "Invoice ingestion & automated extraction",
+      "task": "Validation and duplicate detection",
+      "description": "Apply business validations (supplier match, currency, date plausibility), detect likely duplicate invoices, and flag exceptions for manual handling.",
+      "estimated_hours": 44,
+      "reliability": 0.706,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5218948865995336
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5457650930169963
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5466498116190552
+        },
+        {
+          "chunk_id": 10990,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 51,
+          "distance": 0.551957955796405
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.5528477381332652
+        }
+      ]
+    },
+    {
+      "module": "Invoice ingestion & automated extraction",
+      "task": "Attachment versioning and metadata tracking",
+      "description": "Keep version history for uploaded PDFs and link attachments to invoice records with full metadata for auditability.",
+      "estimated_hours": 53,
+      "reliability": 0.604,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.5222994907969316
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5228739960234727
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5307997954818904
+        },
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5340727682255563
+        },
+        {
+          "chunk_id": 11008,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 18,
+          "distance": 0.5418621870853573
+        }
+      ]
+    },
+    {
+      "module": "Approval workflow & audit trail",
+      "task": "Approval rules implementation",
+      "description": "Implement workflow logic enforcing thresholds (>€5,000 requires area head approval; >€20,000 requires financial director approval), state transitions and approval sequencing.",
+      "estimated_hours": 32,
+      "reliability": 0.268,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6481097321545191
+        },
+        {
+          "chunk_id": 10975,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 24,
+          "distance": 0.6487698166676557
+        }
+      ]
+    },
+    {
+      "module": "Approval workflow & audit trail",
+      "task": "Approver UI (minimal for area heads) and admin UI",
+      "description": "Interfaces for approvers to view invoice details, approve/reject with comments, and for admin staff to manage workflows; area-head view scoped to their responsibilities per brief.",
+      "estimated_hours": 33,
+      "reliability": 0.261,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11010,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 21,
+          "distance": 0.6027259216179721
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.6144014463939558
+        },
+        {
+          "chunk_id": 10977,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 39,
+          "distance": 0.6201337869803235
+        },
+        {
+          "chunk_id": 10965,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 21,
+          "distance": 0.6226999785505012
+        },
+        {
+          "chunk_id": 10986,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 36,
+          "distance": 0.6227004839960094
+        }
+      ]
+    },
+    {
+      "module": "Approval workflow & audit trail",
+      "task": "Approval audit trail",
+      "description": "Persist and surface full approval history (who, role, timestamp, action, comment) and invoice status timeline via API and UI.",
+      "estimated_hours": 51,
+      "reliability": 0.228,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.5994657786463913
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.6051093678291533
+        },
+        {
+          "chunk_id": 10987,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 59,
+          "distance": 0.6131363356390647
+        },
+        {
+          "chunk_id": 10943,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 23,
+          "distance": 0.6175471805856555
+        },
+        {
+          "chunk_id": 11027,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 38,
+          "distance": 0.6220156185549024
+        }
+      ]
+    },
+    {
+      "module": "Approval workflow & audit trail",
+      "task": "Business rules enforcement and post-approval handling",
+      "description": "Enforce who may approve at each stage, lock or require re-approval on post-approval edits, and provide controlled reopen/void flows with audit.",
+      "estimated_hours": 37,
+      "reliability": 0.35,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6092375626884383
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.622452817757779
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.63751545145372
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.6401726820598881
+        }
+      ]
+    },
+    {
+      "module": "Reporting & supervisory dashboard",
+      "task": "Aggregation pipelines and materialized datasets",
+      "description": "Build queries/ETL or materialized views to aggregate expenditures by supplier, by month and by cost center for performant reporting.",
+      "estimated_hours": 23,
+      "reliability": 0.369,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.47410357970117656
+        },
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.47650227244667354
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.4793096154383216
+        },
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.4818477474277567
+        },
+        {
+          "chunk_id": 11026,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.4880329549983905
+        }
+      ]
+    },
+    {
+      "module": "Reporting & supervisory dashboard",
+      "task": "Report API and UI with filters",
+      "description": "APIs and report screens to query expenditures by supplier, date range and cost center with filtering, paging and drill-down to invoice level.",
+      "estimated_hours": 28,
+      "reliability": 0.354,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.451915358373966
+        },
+        {
+          "chunk_id": 11054,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 41,
+          "distance": 0.46922996332984557
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.47620284082912434
+        },
+        {
+          "chunk_id": 11026,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.4804379118536597
+        },
+        {
+          "chunk_id": 11055,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.496363839723747
+        }
+      ]
+    },
+    {
+      "module": "Reporting & supervisory dashboard",
+      "task": "Area supervisor dashboard with simple graphs",
+      "description": "Dashboard for area supervisors containing simple visualizations (time series, top suppliers, monthly totals) and access control so area heads only see permitted data.",
+      "estimated_hours": 39,
+      "reliability": 0.498,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11054,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 41,
+          "distance": 0.4307284779153693
+        },
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.4397482082162415
+        },
+        {
+          "chunk_id": 10971,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 45,
+          "distance": 0.45740138560073573
+        },
+        {
+          "chunk_id": 11058,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 39,
+          "distance": 0.47509959102578303
+        },
+        {
+          "chunk_id": 11000,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 36,
+          "distance": 0.47796635518619723
+        }
+      ]
+    },
+    {
+      "module": "Reporting & supervisory dashboard",
+      "task": "Report export and basic print layout",
+      "description": "Allow CSV (and optionally PDF) export of report data for offline analysis and provide basic print-friendly views.",
+      "estimated_hours": 22,
+      "reliability": 0.532,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.37921951450358415
+        },
+        {
+          "chunk_id": 11055,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.3822781554739022
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.38560947673739643
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.3916120062667382
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.3988464086433744
+        }
+      ]
+    },
+    {
+      "module": "ERP (SAP) integration",
+      "task": "Integration specification with SAP team",
+      "description": "Define field mapping, transport mechanism (IDoc/BAPI/API/flat-file per SAP landscape), authentication and success/failure semantics in coordination with the client's SAP team.",
+      "estimated_hours": 52,
+      "reliability": 0.64,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.4764029768437562
+        },
+        {
+          "chunk_id": 10987,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 59,
+          "distance": 0.48794679523251927
+        },
+        {
+          "chunk_id": 11012,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 30,
+          "distance": 0.5034148300610637
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.5091919590144517
+        },
+        {
+          "chunk_id": 10988,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 43,
+          "distance": 0.5120027472705159
+        }
+      ]
+    },
+    {
+      "module": "ERP (SAP) integration",
+      "task": "Export connector and payload generation",
+      "description": "Implement process to generate SAP-compatible payloads for approved invoices (batch or per-invoice), ensuring idempotency and capturing SAP document references on success.",
+      "estimated_hours": 44,
+      "reliability": 0.493,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.48374968868707247
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.5001885387490145
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5086672017210934
+        },
+        {
+          "chunk_id": 11012,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 30,
+          "distance": 0.516922430336429
+        },
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.523409302198537
+        }
+      ]
+    },
+    {
+      "module": "ERP (SAP) integration",
+      "task": "Error handling, retry and reconciliation tooling",
+      "description": "Implement retry logic, dead-letter handling, and admin UI/tools to view failed exports and requeue after correction.",
+      "estimated_hours": 34,
+      "reliability": 0.554,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11028,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 33,
+          "distance": 0.38829210705833395
+        },
+        {
+          "chunk_id": 11045,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 38,
+          "distance": 0.39942567296665865
+        },
+        {
+          "chunk_id": 11066,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 34,
+          "distance": 0.4000400789993509
+        },
+        {
+          "chunk_id": 10992,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.4021875538669635
+        },
+        {
+          "chunk_id": 10989,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 34,
+          "distance": 0.4134896977431409
+        }
+      ]
+    },
+    {
+      "module": "ERP (SAP) integration",
+      "task": "Integration testing and cutover validation",
+      "description": "End-to-end tests with SAP staging (sample payloads, schema validation) and a cutover validation plan for production handoff.",
+      "estimated_hours": 45,
+      "reliability": 0.0,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11012,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 30,
+          "distance": 0.5021302328140553
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.5092752982574004
+        },
+        {
+          "chunk_id": 11075,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 40,
+          "distance": 0.5321615332601355
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.539273540259648
+        },
+        {
+          "chunk_id": 11027,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 38,
+          "distance": 0.5475670226680827
+        }
+      ]
+    },
+    {
+      "module": "Azure deployment, security & compliance",
+      "task": "Azure architecture and Infrastructure-as-Code",
+      "description": "Design cloud architecture (App Service/AKS, Azure SQL/Managed DB, Blob Storage, Key Vault, VNet) and provide ARM/Bicep/Terraform templates for repeatable deployment.",
+      "estimated_hours": 38,
+      "reliability": 0.354,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6026600379613303
+        },
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6029634899256565
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6032716832137446
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.607247429918917
+        },
+        {
+          "chunk_id": 10944,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 45,
+          "distance": 0.6128561712985723
+        }
+      ]
+    },
+    {
+      "module": "Azure deployment, security & compliance",
+      "task": "Secrets and identity management",
+      "description": "Use Azure Key Vault for secrets, integrate Azure AD for identity and implement private endpoints/VNet integration as required by the client's security policy.",
+      "estimated_hours": 36,
+      "reliability": 0.342,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6057788945572764
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6084401211273611
+        },
+        {
+          "chunk_id": 10994,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.6098195428379263
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6150819905694925
+        },
+        {
+          "chunk_id": 11085,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 42,
+          "distance": 0.6215912679459799
+        }
+      ]
+    },
+    {
+      "module": "Azure deployment, security & compliance",
+      "task": "Data protection and GDPR controls",
+      "description": "Define and implement encryption at rest/in transit, access logging, data retention and deletion policies, pseudonymization options and DSAR support to meet data protection regulations.",
+      "estimated_hours": 35,
+      "reliability": 0.335,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.62519959910684
+        },
+        {
+          "chunk_id": 10994,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.6262556709230275
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6292914000409298
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6300148423367841
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.6373031515026635
+        }
+      ]
+    },
+    {
+      "module": "Azure deployment, security & compliance",
+      "task": "Operational readiness: CI/CD, monitoring and backups",
+      "description": "Implement CI/CD pipelines, application and infrastructure monitoring (App Insights/Log Analytics), alerting, backups and recovery procedures sized for expected volume and OCR bursts.",
+      "estimated_hours": 25,
+      "reliability": 0.282,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.6112422129719344
+        },
+        {
+          "chunk_id": 11026,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.6184496361557316
+        },
+        {
+          "chunk_id": 10972,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 34,
+          "distance": 0.6208306191693129
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.6225632448084548
+        },
+        {
+          "chunk_id": 11060,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 32,
+          "distance": 0.6236980008233608
+        }
+      ]
+    },
+    {
+      "module": "Azure deployment, security & compliance",
+      "task": "Security validation and compliance review",
+      "description": "Perform security hardening, vulnerability/pen-test coordination with client's security team and remediate findings prior to production go-live.",
+      "estimated_hours": 38,
+      "reliability": 0.345,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6125172581084442
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6140566575741588
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6302665694743594
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.6353162493471327
+        },
+        {
+          "chunk_id": 11085,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 42,
+          "distance": 0.6369113178012216
+        }
+      ]
+    },
+    {
+      "module": "Supplier Management",
+      "task": "Supplier data model and DB schema",
+      "description": "Design relational schema for suppliers including name, CIF (tax ID), contacts, IBAN, linked cost centers, attachments, source provenance and audit metadata.",
+      "estimated_hours": 37,
+      "reliability": 0.286,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 10944,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 45,
+          "distance": 0.5614708364530373
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5735127691495023
+        },
+        {
+          "chunk_id": 11078,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 36,
+          "distance": 0.5951701687062769
+        },
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6007347107873111
+        },
+        {
+          "chunk_id": 10953,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 53,
+          "distance": 0.6008361948809746
+        }
+      ]
+    },
+    {
+      "module": "Supplier Management",
+      "task": "Supplier CRUD APIs with validation",
+      "description": "Implement REST endpoints for create/read/update/delete with server-side validation (CIF format, IBAN check, uniqueness) and error reporting.",
+      "estimated_hours": 36,
+      "reliability": 0.286,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11078,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 36,
+          "distance": 0.5186130306473273
+        },
+        {
+          "chunk_id": 10953,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 53,
+          "distance": 0.5223163126472983
+        },
+        {
+          "chunk_id": 11014,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 34,
+          "distance": 0.5296253533267741
+        },
+        {
+          "chunk_id": 11076,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 45,
+          "distance": 0.5321324101408602
+        },
+        {
+          "chunk_id": 11080,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 11,
+          "distance": 0.5382473489404065
+        }
+      ]
+    },
+    {
+      "module": "Supplier Management",
+      "task": "Supplier UI (list, detail, edit, search)",
+      "description": "Build web UI screens for supplier list, detail, create/edit, search and filtering; include attachment management and quick link to related invoices.",
+      "estimated_hours": 28,
+      "reliability": 0.329,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11021,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 42,
+          "distance": 0.5086261462859365
+        },
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.5107536713490171
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5144580064704138
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5243986932607039
+        },
+        {
+          "chunk_id": 11083,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 25,
+          "distance": 0.5255808777396097
+        }
+      ]
+    },
+    {
+      "module": "Supplier Management",
+      "task": "Bulk import / Excel migration for suppliers",
+      "description": "Implement import tool to map current Excel columns to the supplier model, validate rows, provide preview/error report and create/merge records.",
+      "estimated_hours": 22,
+      "reliability": 0.389,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.4985114005157786
+        },
+        {
+          "chunk_id": 11055,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.5496178899683464
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.5644411597706105
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.5866305440268529
+        },
+        {
+          "chunk_id": 11033,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 22,
+          "distance": 0.5871556251331009
+        }
+      ]
+    },
+    {
+      "module": "Supplier Management",
+      "task": "Duplicate detection and merge/resolve tool",
+      "description": "Implement duplicate detection (fuzzy name, CIF, IBAN) with UI to review and merge or mark exceptions.",
+      "estimated_hours": 43,
+      "reliability": 0.267,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11045,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 38,
+          "distance": 0.5923289294836465
+        },
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5932092687622795
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.6303078448626978
+        },
+        {
+          "chunk_id": 11013,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 22,
+          "distance": 0.633428025343994
+        },
+        {
+          "chunk_id": 11076,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 45,
+          "distance": 0.637316142658412
+        }
+      ]
+    },
+    {
+      "module": "Supplier Management",
+      "task": "Supplier change audit trail",
+      "description": "Persist immutable audit records for supplier create/modify/delete and attachment changes (user, timestamp, diff) for compliance.",
+      "estimated_hours": null,
+      "reliability": null,
+      "has_match": false,
+      "hours_range": null,
+      "neighbors": []
+    },
+    {
+      "module": "Invoice Processing & Extraction",
+      "task": "PDF upload UI and bulk import",
+      "description": "Implement single and bulk PDF upload UI (drag/drop, zip/CSV mapping), client-side validation (file type/size) and upload progress.",
+      "estimated_hours": 25,
+      "reliability": 0.462,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.41946010888037366
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.4251557868765653
+        },
+        {
+          "chunk_id": 10965,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 21,
+          "distance": 0.42852517707190607
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.4374243743007147
+        },
+        {
+          "chunk_id": 11048,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 23,
+          "distance": 0.4397133312215462
+        }
+      ]
+    },
+    {
+      "module": "Invoice Processing & Extraction",
+      "task": "Secure storage and metadata indexing",
+      "description": "Store source PDFs in Azure Blob Storage; record metadata and extracted fields in Azure SQL (or equivalent) with strong access controls and linkage to supplier records.",
+      "estimated_hours": 32,
+      "reliability": 0.252,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.46460414734728095
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.47369054657101217
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.4931564450460484
+        },
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5191999570501142
+        },
+        {
+          "chunk_id": 11008,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 18,
+          "distance": 0.5246936662932051
+        }
+      ]
+    },
+    {
+      "module": "Invoice Processing & Extraction",
+      "task": "Automated extraction pipeline (Form Recognizer)",
+      "description": "Integrate Azure Form Recognizer (or equivalent) to extract invoice number, supplier, invoice date, total amount and confidence scores; persist raw OCR output and structured fields.",
+      "estimated_hours": 40,
+      "reliability": 0.278,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.4993867977990415
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5064882880464865
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.5067078818788928
+        },
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5106808991440575
+        },
+        {
+          "chunk_id": 10987,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 59,
+          "distance": 0.5279510000387317
+        }
+      ]
+    },
+    {
+      "module": "Invoice Processing & Extraction",
+      "task": "Asynchronous processing and retry (queue)",
+      "description": "Implement background pipeline using Azure Service Bus / Functions (or Durable Functions) for extraction jobs, retries, throttling and scaling to handle peak load.",
+      "estimated_hours": 37,
+      "reliability": 0.442,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 10992,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.4348722033072603
+        },
+        {
+          "chunk_id": 11028,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 33,
+          "distance": 0.43809055968777544
+        },
+        {
+          "chunk_id": 11066,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 34,
+          "distance": 0.44636232397667486
+        },
+        {
+          "chunk_id": 10990,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 51,
+          "distance": 0.46162515161175144
+        },
+        {
+          "chunk_id": 11045,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 38,
+          "distance": 0.4627577973642961
+        }
+      ]
+    },
+    {
+      "module": "Invoice Processing & Extraction",
+      "task": "Flagging and manual review UI",
+      "description": "Flag invoices when required fields are missing or extraction confidence is low; provide a reviewer UI showing PDF, extracted fields, edit/correct, approve corrected values and re-run extraction.",
+      "estimated_hours": 26,
+      "reliability": 0.342,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11048,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 23,
+          "distance": 0.5766599708803479
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5815096294548321
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5884384885497551
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.5896829305186165
+        },
+        {
+          "chunk_id": 10980,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 29,
+          "distance": 0.5932287341779341
+        }
+      ]
+    },
+    {
+      "module": "Invoice Processing & Extraction",
+      "task": "Bulk invoice migration and duplicate detection",
+      "description": "Provide import and reconciliation job for legacy Excel invoices, detect duplicates (supplier+invoice number+amount, fuzzy matches), surface conflicts for resolution.",
+      "estimated_hours": 50,
+      "reliability": 0.267,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.495830029724457
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.49918464718297606
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5143368374311583
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.5164291150181939
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5167123115211579
+        }
+      ]
+    },
+    {
+      "module": "Approval Workflow",
+      "task": "Approval engine with threshold rules",
+      "description": "Implement workflow enforcing two-level rules: invoices above 5,000 EUR require area manager approval; invoices above 20,000 EUR require financial director approval; support configurable approver resolution by area and cost center.",
+      "estimated_hours": null,
+      "reliability": null,
+      "has_match": false,
+      "hours_range": null,
+      "neighbors": []
+    },
+    {
+      "module": "Approval Workflow",
+      "task": "Approver worklist and actions UI",
+      "description": "Build approver inbox with approve/reject/return actions, ability to add comments and attachments, view invoice PDF and history, and mark delegation/substitute approvers.",
+      "estimated_hours": 28,
+      "reliability": 0.277,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 10977,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 39,
+          "distance": 0.5910551410786644
+        },
+        {
+          "chunk_id": 10986,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 36,
+          "distance": 0.5921147016512683
+        },
+        {
+          "chunk_id": 11010,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 21,
+          "distance": 0.5966818830903349
+        },
+        {
+          "chunk_id": 10965,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 21,
+          "distance": 0.6145239787819752
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.617607305844277
+        }
+      ]
+    },
+    {
+      "module": "Approval Workflow",
+      "task": "Audit log of approvals",
+      "description": "Persist immutable approval history entries with user id, role, decision, timestamp, comments and link to invoice record for traceability.",
+      "estimated_hours": null,
+      "reliability": null,
+      "has_match": false,
+      "hours_range": null,
+      "neighbors": []
+    },
+    {
+      "module": "Approval Workflow",
+      "task": "Invoice lifecycle state machine",
+      "description": "Implement state transitions (draft, submitted, pending-approval, approved-level-1, approved-level-2, exported, rejected) with guards and visible state in UI.",
+      "estimated_hours": 38,
+      "reliability": 0.244,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5781577475377576
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5799821924067743
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.5832999070889431
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.5932921629302246
+        },
+        {
+          "chunk_id": 10990,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 51,
+          "distance": 0.6036441608903081
+        }
+      ]
+    },
+    {
+      "module": "Approval Workflow",
+      "task": "Notification and reminder hooks",
+      "description": "Implement notification hooks (email/Teams/webhook) for submission, approval requests, reminders and escalation for overdue approvals; templates configurable by admin.",
+      "estimated_hours": 24,
+      "reliability": 0.311,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 10969,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 17,
+          "distance": 0.5603756676491188
+        },
+        {
+          "chunk_id": 10975,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 24,
+          "distance": 0.5737303840565336
+        },
+        {
+          "chunk_id": 10984,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 23,
+          "distance": 0.575300273693463
+        },
+        {
+          "chunk_id": 11041,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 21,
+          "distance": 0.5834652382679237
+        },
+        {
+          "chunk_id": 10986,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 36,
+          "distance": 0.6004387882524926
+        }
+      ]
+    },
+    {
+      "module": "Approval Workflow",
+      "task": "Return/rework and dispute handling",
+      "description": "Provide mechanism to return invoices to submitter for correction, track rework cycles and surface disputes in the history.",
+      "estimated_hours": 39,
+      "reliability": 0.233,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.5943732865946818
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.6006321150814157
+        },
+        {
+          "chunk_id": 10990,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 51,
+          "distance": 0.6011683600771431
+        },
+        {
+          "chunk_id": 11040,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 26,
+          "distance": 0.6120028913884903
+        },
+        {
+          "chunk_id": 10945,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 33,
+          "distance": 0.6155463275572091
+        }
+      ]
+    },
+    {
+      "module": "ERP Integration (SAP)",
+      "task": "SAP integration requirements workshop",
+      "description": "Run sessions with client SAP/IT to define required payload format(s), transport method (IDoc/CSV/SFTP/API/OData) and acknowledgment semantics.",
+      "estimated_hours": 45,
+      "reliability": 0.264,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11012,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 30,
+          "distance": 0.4655984552188541
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.4660358135917747
+        },
+        {
+          "chunk_id": 11075,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 40,
+          "distance": 0.49676665683818433
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.501110011916252
+        },
+        {
+          "chunk_id": 11013,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 22,
+          "distance": 0.5119064989053365
+        }
+      ]
+    },
+    {
+      "module": "ERP Integration (SAP)",
+      "task": "Export generator and mapping engine",
+      "description": "Implement configurable mapping to generate SAP payloads from approved invoice records (fields mapping, cost center mapping, VAT treatment), with validation rules and dry-run mode.",
+      "estimated_hours": 46,
+      "reliability": 0.227,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.48578083312079123
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5018946440065695
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.5125926188292802
+        },
+        {
+          "chunk_id": 10987,
+          "budget_id": "TASK-2025-0005",
+          "estimated_hours": 59,
+          "distance": 0.5156148816514121
+        },
+        {
+          "chunk_id": 11077,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 20,
+          "distance": 0.5280624493326278
+        }
+      ]
+    },
+    {
+      "module": "ERP Integration (SAP)",
+      "task": "Secure transport and delivery",
+      "description": "Implement secure transfer (SFTP client or mutual-TLS HTTPS call) with retries, logging and alerting; use managed identities or certificate-based auth as required.",
+      "estimated_hours": 45,
+      "reliability": 0.277,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11012,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 30,
+          "distance": 0.44562222093812487
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.4542611225088239
+        },
+        {
+          "chunk_id": 11013,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 22,
+          "distance": 0.45924420793394194
+        },
+        {
+          "chunk_id": 11075,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 40,
+          "distance": 0.4706127933536084
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.4820665857975107
+        }
+      ]
+    },
+    {
+      "module": "ERP Integration (SAP)",
+      "task": "Reconciliation and error handling",
+      "description": "Process SAP acknowledgments/errors, mark invoices as exported/failed, provide retry and manual re-export paths and record reconciliation events.",
+      "estimated_hours": 47,
+      "reliability": 0.388,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11043,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 62,
+          "distance": 0.4909720353975924
+        },
+        {
+          "chunk_id": 10990,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 51,
+          "distance": 0.495457998113946
+        },
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.5077114958005868
+        },
+        {
+          "chunk_id": 11045,
+          "budget_id": "TASK-2025-0010",
+          "estimated_hours": 38,
+          "distance": 0.5099209738650445
+        },
+        {
+          "chunk_id": 11028,
+          "budget_id": "TASK-2024-0009",
+          "estimated_hours": 33,
+          "distance": 0.5142717794915928
+        }
+      ]
+    },
+    {
+      "module": "ERP Integration (SAP)",
+      "task": "Admin export dashboard and audit",
+      "description": "Admin UI to view export history, payloads, delivery status, error details and to manually trigger or re-submit exports.",
+      "estimated_hours": 22,
+      "reliability": 0.46,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.434631591239504
+        },
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.47681493998236724
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.4805348602271905
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.48197187133697317
+        },
+        {
+          "chunk_id": 11055,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.4836845214922437
+        }
+      ]
+    },
+    {
+      "module": "Reporting & Dashboard",
+      "task": "Aggregation layer and materialized views",
+      "description": "Design and implement aggregated tables or scheduled ETL to compute totals by supplier, month and cost center for performant reporting.",
+      "estimated_hours": 23,
+      "reliability": 0.358,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.4861152849873226
+        },
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.48900020560618107
+        },
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.49727928055918913
+        },
+        {
+          "chunk_id": 11026,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.5027779762232212
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.5052133939736216
+        }
+      ]
+    },
+    {
+      "module": "Reporting & Dashboard",
+      "task": "Dashboard UI and visualizations",
+      "description": "Build a simple dashboard with basic charts (time series, supplier ranking, cost center breakdown), filters (date range, supplier, cost center) and drill-down to invoice lists.",
+      "estimated_hours": 36,
+      "reliability": 0.434,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.38365521035976735
+        },
+        {
+          "chunk_id": 11054,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 41,
+          "distance": 0.41682696009271547
+        },
+        {
+          "chunk_id": 10971,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 45,
+          "distance": 0.43253015142537476
+        },
+        {
+          "chunk_id": 10966,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 37,
+          "distance": 0.43765029404272837
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.44553301367475895
+        }
+      ]
+    },
+    {
+      "module": "Reporting & Dashboard",
+      "task": "Ad-hoc reports and exports",
+      "description": "Provide CSV/PDF export for report queries, scheduled report delivery and on-demand downloadable datasets for accounting.",
+      "estimated_hours": 22,
+      "reliability": 0.553,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11059,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 24,
+          "distance": 0.3550548196041714
+        },
+        {
+          "chunk_id": 11001,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 18,
+          "distance": 0.3582321952389683
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.35840424178075714
+        },
+        {
+          "chunk_id": 11055,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.3696673620104427
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.37312095985390403
+        }
+      ]
+    },
+    {
+      "module": "Reporting & Dashboard",
+      "task": "Access controls and data masking for PII",
+      "description": "Enforce role-based visibility on reports and apply masking or redaction of personal data where required by data protection rules.",
+      "estimated_hours": 36,
+      "reliability": 0.369,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.5749227640260819
+        },
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.575323897582533
+        },
+        {
+          "chunk_id": 10994,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.5898710112281116
+        },
+        {
+          "chunk_id": 11054,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 41,
+          "distance": 0.5960255115165256
+        },
+        {
+          "chunk_id": 10966,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 37,
+          "distance": 0.5987402206836865
+        }
+      ]
+    },
+    {
+      "module": "Reporting & Dashboard",
+      "task": "Performance tuning and caching for reports",
+      "description": "Implement query optimization, indexes and caching layer for dashboard responsiveness at expected load.",
+      "estimated_hours": 39,
+      "reliability": 0.432,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 10971,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 45,
+          "distance": 0.5209169768089413
+        },
+        {
+          "chunk_id": 11024,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 36,
+          "distance": 0.5223249163901578
+        },
+        {
+          "chunk_id": 10966,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 37,
+          "distance": 0.5266558160871705
+        },
+        {
+          "chunk_id": 11054,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 41,
+          "distance": 0.5289320885286313
+        },
+        {
+          "chunk_id": 11000,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 36,
+          "distance": 0.5296437947089037
+        }
+      ]
+    },
+    {
+      "module": "Platform, Security & Azure Deployment",
+      "task": "Architecture and IaC provisioning",
+      "description": "Define target architecture and provide Infrastructure-as-Code (ARM/Bicep or Terraform) to provision App Service/AKS, Azure SQL, Blob Storage, Service Bus, Cognitive Services (Form Recognizer) and Key Vault.",
+      "estimated_hours": 38,
+      "reliability": 0.339,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6164216385077325
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.61648627847293
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6223851373122957
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.6279267492131635
+        },
+        {
+          "chunk_id": 10944,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 45,
+          "distance": 0.6288353492687374
+        }
+      ]
+    },
+    {
+      "module": "Platform, Security & Azure Deployment",
+      "task": "Authentication, authorization and RBAC",
+      "description": "Integrate with Azure AD for SSO, implement role-based access controls for application functions and approver roles, and apply least-privilege for service identities.",
+      "estimated_hours": 35,
+      "reliability": 0.463,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.47196899659089386
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.47592446485760986
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.4927926606208961
+        },
+        {
+          "chunk_id": 10994,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.49909635039527833
+        },
+        {
+          "chunk_id": 10938,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 38,
+          "distance": 0.5003319372042141
+        }
+      ]
+    },
+    {
+      "module": "Platform, Security & Azure Deployment",
+      "task": "Data protection: encryption and key management",
+      "description": "Implement encryption at rest and in transit (TDE, Blob encryption), use Key Vault for keys/secrets, and ensure managed identities for secret access.",
+      "estimated_hours": 36,
+      "reliability": 0.323,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6266783209069551
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6301269494503756
+        },
+        {
+          "chunk_id": 10994,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 30,
+          "distance": 0.6362371831764466
+        },
+        {
+          "chunk_id": 11085,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 42,
+          "distance": 0.6376717340184754
+        },
+        {
+          "chunk_id": 11071,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 39,
+          "distance": 0.6398994536253735
+        }
+      ]
+    },
+    {
+      "module": "Platform, Security & Azure Deployment",
+      "task": "Monitoring, logging and incident runbooks",
+      "description": "Configure Azure Monitor / Log Analytics for telemetry, access and audit logs, alerts for failures or suspicious activity and runbooks for backup/restore and common incidents.",
+      "estimated_hours": 26,
+      "reliability": 0.31,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11026,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.6218892926682129
+        },
+        {
+          "chunk_id": 11060,
+          "budget_id": "TASK-2022-0012",
+          "estimated_hours": 32,
+          "distance": 0.6235115680230595
+        },
+        {
+          "chunk_id": 10968,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 27,
+          "distance": 0.6302944029002191
+        },
+        {
+          "chunk_id": 11002,
+          "budget_id": "TASK-2021-0006",
+          "estimated_hours": 27,
+          "distance": 0.6306111973863456
+        },
+        {
+          "chunk_id": 11056,
+          "budget_id": "TASK-2021-0011",
+          "estimated_hours": 24,
+          "distance": 0.6369285278360064
+        }
+      ]
+    },
+    {
+      "module": "Platform, Security & Azure Deployment",
+      "task": "Compliance and data protection controls",
+      "description": "Implement GDPR controls: data minimization, retention policy, pseudonymization options for reports, produce a compliance checklist/DPIA input and record processing activities.",
+      "estimated_hours": 30,
+      "reliability": 0.297,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11086,
+          "budget_id": "TASK-2024-0014",
+          "estimated_hours": 33,
+          "distance": 0.6104252420149606
+        },
+        {
+          "chunk_id": 10947,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 37,
+          "distance": 0.6130800574862878
+        },
+        {
+          "chunk_id": 10967,
+          "budget_id": "TASK-2023-0003",
+          "estimated_hours": 25,
+          "distance": 0.6192869829664476
+        },
+        {
+          "chunk_id": 10972,
+          "budget_id": "TASK-2024-0004",
+          "estimated_hours": 34,
+          "distance": 0.6223950296255919
+        },
+        {
+          "chunk_id": 11025,
+          "budget_id": "TASK-2023-0008",
+          "estimated_hours": 19,
+          "distance": 0.6224958950038598
+        }
+      ]
+    },
+    {
+      "module": "Platform, Security & Azure Deployment",
+      "task": "CI/CD, capacity planning and HA operations",
+      "description": "Implement CI/CD pipelines (GitHub Actions/Azure DevOps), testing and staging deployments, plan scaling for 2–3k invoices/month (queue depth, worker sizing), backups and high-availability configuration.",
+      "estimated_hours": 50,
+      "reliability": 0.314,
+      "has_match": true,
+      "hours_range": null,
+      "neighbors": [
+        {
+          "chunk_id": 11011,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 48,
+          "distance": 0.5054981334504617
+        },
+        {
+          "chunk_id": 10944,
+          "budget_id": "TASK-2022-0002",
+          "estimated_hours": 45,
+          "distance": 0.5064205981741041
+        },
+        {
+          "chunk_id": 10941,
+          "budget_id": "TASK-2021-0001",
+          "estimated_hours": 35,
+          "distance": 0.506790992791206
+        },
+        {
+          "chunk_id": 11074,
+          "budget_id": "TASK-2023-0013",
+          "estimated_hours": 85,
+          "distance": 0.5073272134313775
+        },
+        {
+          "chunk_id": 11006,
+          "budget_id": "TASK-2022-0007",
+          "estimated_hours": 37,
+          "distance": 0.5077203363837162
+        }
+      ]
+    }
+  ],
+  "estimate": {
+    "modules": [
+      {
+        "name": "Supplier Management",
+        "tasks": [
+          {
+            "name": "Supplier data model and DB schema",
+            "description": "Design relational schema for suppliers including name, CIF (tax ID), contacts, IBAN, linked cost centers, attachments, source provenance and audit metadata.",
+            "estimated_hours": 37,
+            "reliability": 0.286,
+            "has_match": true
+          },
+          {
+            "name": "Supplier CRUD APIs with validation",
+            "description": "Implement REST endpoints for create/read/update/delete with server-side validation (CIF format, IBAN check, uniqueness) and error reporting.",
+            "estimated_hours": 36,
+            "reliability": 0.286,
+            "has_match": true
+          },
+          {
+            "name": "Supplier UI (list, detail, edit, search)",
+            "description": "Build web UI screens for supplier list, detail, create/edit, search and filtering; include attachment management and quick link to related invoices.",
+            "estimated_hours": 28,
+            "reliability": 0.329,
+            "has_match": true
+          },
+          {
+            "name": "Bulk import / Excel migration for suppliers",
+            "description": "Implement import tool to map current Excel columns to the supplier model, validate rows, provide preview/error report and create/merge records.",
+            "estimated_hours": 22,
+            "reliability": 0.389,
+            "has_match": true
+          },
+          {
+            "name": "Duplicate detection and merge/resolve tool",
+            "description": "Implement duplicate detection (fuzzy name, CIF, IBAN) with UI to review and merge or mark exceptions.",
+            "estimated_hours": 43,
+            "reliability": 0.267,
+            "has_match": true
+          },
+          {
+            "name": "Supplier change audit trail",
+            "description": "Persist immutable audit records for supplier create/modify/delete and attachment changes (user, timestamp, diff) for compliance.",
+            "estimated_hours": null,
+            "reliability": null,
+            "has_match": false
+          }
+        ]
+      },
+      {
+        "name": "Invoice Processing & Extraction",
+        "tasks": [
+          {
+            "name": "PDF upload UI and bulk import",
+            "description": "Implement single and bulk PDF upload UI (drag/drop, zip/CSV mapping), client-side validation (file type/size) and upload progress.",
+            "estimated_hours": 25,
+            "reliability": 0.462,
+            "has_match": true
+          },
+          {
+            "name": "Secure storage and metadata indexing",
+            "description": "Store source PDFs in Azure Blob Storage; record metadata and extracted fields in Azure SQL (or equivalent) with strong access controls and linkage to supplier records.",
+            "estimated_hours": 32,
+            "reliability": 0.252,
+            "has_match": true
+          },
+          {
+            "name": "Automated extraction pipeline (Form Recognizer)",
+            "description": "Integrate Azure Form Recognizer (or equivalent) to extract invoice number, supplier, invoice date, total amount and confidence scores; persist raw OCR output and structured fields.",
+            "estimated_hours": 40,
+            "reliability": 0.278,
+            "has_match": true
+          },
+          {
+            "name": "Asynchronous processing and retry (queue)",
+            "description": "Implement background pipeline using Azure Service Bus / Functions (or Durable Functions) for extraction jobs, retries, throttling and scaling to handle peak load.",
+            "estimated_hours": 37,
+            "reliability": 0.442,
+            "has_match": true
+          },
+          {
+            "name": "Flagging and manual review UI",
+            "description": "Flag invoices when required fields are missing or extraction confidence is low; provide a reviewer UI showing PDF, extracted fields, edit/correct, approve corrected values and re-run extraction.",
+            "estimated_hours": 26,
+            "reliability": 0.342,
+            "has_match": true
+          },
+          {
+            "name": "Bulk invoice migration and duplicate detection",
+            "description": "Provide import and reconciliation job for legacy Excel invoices, detect duplicates (supplier+invoice number+amount, fuzzy matches), surface conflicts for resolution.",
+            "estimated_hours": 50,
+            "reliability": 0.267,
+            "has_match": true
+          }
+        ]
+      },
+      {
+        "name": "Approval Workflow",
+        "tasks": [
+          {
+            "name": "Approval engine with threshold rules",
+            "description": "Implement workflow enforcing two-level rules: invoices above 5,000 EUR require area manager approval; invoices above 20,000 EUR require financial director approval; support configurable approver resolution by area and cost center.",
+            "estimated_hours": null,
+            "reliability": null,
+            "has_match": false
+          },
+          {
+            "name": "Approver worklist and actions UI",
+            "description": "Build approver inbox with approve/reject/return actions, ability to add comments and attachments, view invoice PDF and history, and mark delegation/substitute approvers.",
+            "estimated_hours": 28,
+            "reliability": 0.277,
+            "has_match": true
+          },
+          {
+            "name": "Audit log of approvals",
+            "description": "Persist immutable approval history entries with user id, role, decision, timestamp, comments and link to invoice record for traceability.",
+            "estimated_hours": null,
+            "reliability": null,
+            "has_match": false
+          },
+          {
+            "name": "Invoice lifecycle state machine",
+            "description": "Implement state transitions (draft, submitted, pending-approval, approved-level-1, approved-level-2, exported, rejected) with guards and visible state in UI.",
+            "estimated_hours": 38,
+            "reliability": 0.244,
+            "has_match": true
+          },
+          {
+            "name": "Notification and reminder hooks",
+            "description": "Implement notification hooks (email/Teams/webhook) for submission, approval requests, reminders and escalation for overdue approvals; templates configurable by admin.",
+            "estimated_hours": 24,
+            "reliability": 0.311,
+            "has_match": true
+          },
+          {
+            "name": "Return/rework and dispute handling",
+            "description": "Provide mechanism to return invoices to submitter for correction, track rework cycles and surface disputes in the history.",
+            "estimated_hours": 39,
+            "reliability": 0.233,
+            "has_match": true
+          }
+        ]
+      },
+      {
+        "name": "ERP Integration (SAP)",
+        "tasks": [
+          {
+            "name": "SAP integration requirements workshop",
+            "description": "Run sessions with client SAP/IT to define required payload format(s), transport method (IDoc/CSV/SFTP/API/OData) and acknowledgment semantics.",
+            "estimated_hours": 45,
+            "reliability": 0.264,
+            "has_match": true
+          },
+          {
+            "name": "Export generator and mapping engine",
+            "description": "Implement configurable mapping to generate SAP payloads from approved invoice records (fields mapping, cost center mapping, VAT treatment), with validation rules and dry-run mode.",
+            "estimated_hours": 46,
+            "reliability": 0.227,
+            "has_match": true
+          },
+          {
+            "name": "Secure transport and delivery",
+            "description": "Implement secure transfer (SFTP client or mutual-TLS HTTPS call) with retries, logging and alerting; use managed identities or certificate-based auth as required.",
+            "estimated_hours": 45,
+            "reliability": 0.277,
+            "has_match": true
+          },
+          {
+            "name": "Reconciliation and error handling",
+            "description": "Process SAP acknowledgments/errors, mark invoices as exported/failed, provide retry and manual re-export paths and record reconciliation events.",
+            "estimated_hours": 47,
+            "reliability": 0.388,
+            "has_match": true
+          },
+          {
+            "name": "Admin export dashboard and audit",
+            "description": "Admin UI to view export history, payloads, delivery status, error details and to manually trigger or re-submit exports.",
+            "estimated_hours": 22,
+            "reliability": 0.46,
+            "has_match": true
+          }
+        ]
+      },
+      {
+        "name": "Reporting & Dashboard",
+        "tasks": [
+          {
+            "name": "Aggregation layer and materialized views",
+            "description": "Design and implement aggregated tables or scheduled ETL to compute totals by supplier, month and cost center for performant reporting.",
+            "estimated_hours": 23,
+            "reliability": 0.358,
+            "has_match": true
+          },
+          {
+            "name": "Dashboard UI and visualizations",
+            "description": "Build a simple dashboard with basic charts (time series, supplier ranking, cost center breakdown), filters (date range, supplier, cost center) and drill-down to invoice lists.",
+            "estimated_hours": 36,
+            "reliability": 0.434,
+            "has_match": true
+          },
+          {
+            "name": "Ad-hoc reports and exports",
+            "description": "Provide CSV/PDF export for report queries, scheduled report delivery and on-demand downloadable datasets for accounting.",
+            "estimated_hours": 22,
+            "reliability": 0.553,
+            "has_match": true
+          },
+          {
+            "name": "Access controls and data masking for PII",
+            "description": "Enforce role-based visibility on reports and apply masking or redaction of personal data where required by data protection rules.",
+            "estimated_hours": 36,
+            "reliability": 0.369,
+            "has_match": true
+          },
+          {
+            "name": "Performance tuning and caching for reports",
+            "description": "Implement query optimization, indexes and caching layer for dashboard responsiveness at expected load.",
+            "estimated_hours": 39,
+            "reliability": 0.432,
+            "has_match": true
+          }
+        ]
+      },
+      {
+        "name": "Platform, Security & Azure Deployment",
+        "tasks": [
+          {
+            "name": "Architecture and IaC provisioning",
+            "description": "Define target architecture and provide Infrastructure-as-Code (ARM/Bicep or Terraform) to provision App Service/AKS, Azure SQL, Blob Storage, Service Bus, Cognitive Services (Form Recognizer) and Key Vault.",
+            "estimated_hours": 38,
+            "reliability": 0.339,
+            "has_match": true
+          },
+          {
+            "name": "Authentication, authorization and RBAC",
+            "description": "Integrate with Azure AD for SSO, implement role-based access controls for application functions and approver roles, and apply least-privilege for service identities.",
+            "estimated_hours": 35,
+            "reliability": 0.463,
+            "has_match": true
+          },
+          {
+            "name": "Data protection: encryption and key management",
+            "description": "Implement encryption at rest and in transit (TDE, Blob encryption), use Key Vault for keys/secrets, and ensure managed identities for secret access.",
+            "estimated_hours": 36,
+            "reliability": 0.323,
+            "has_match": true
+          },
+          {
+            "name": "Monitoring, logging and incident runbooks",
+            "description": "Configure Azure Monitor / Log Analytics for telemetry, access and audit logs, alerts for failures or suspicious activity and runbooks for backup/restore and common incidents.",
+            "estimated_hours": 26,
+            "reliability": 0.31,
+            "has_match": true
+          },
+          {
+            "name": "Compliance and data protection controls",
+            "description": "Implement GDPR controls: data minimization, retention policy, pseudonymization options for reports, produce a compliance checklist/DPIA input and record processing activities.",
+            "estimated_hours": 30,
+            "reliability": 0.297,
+            "has_match": true
+          },
+          {
+            "name": "CI/CD, capacity planning and HA operations",
+            "description": "Implement CI/CD pipelines (GitHub Actions/Azure DevOps), testing and staging deployments, plan scaling for 2–3k invoices/month (queue depth, worker sizing), backups and high-availability configuration.",
+            "estimated_hours": 50,
+            "reliability": 0.314,
+            "has_match": true
+          }
+        ]
+      }
+    ],
+    "total_hours": 1081.0,
+    "grounded_task_ratio": 0.912,
+    "confidence": "medium"
+  },
+  "analysis_report": {
+    "overall_confidence": "medium",
+    "grounded_task_ratio": 0.912,
+    "weak_points": [
+      {
+        "area": "Supplier Management / Supplier data model and DB schema",
+        "issue": "Low reliability with a score of 0.286.",
+        "severity": "medium"
+      },
+      {
+        "area": "Supplier Management / Supplier CRUD APIs with validation",
+        "issue": "Low reliability with a score of 0.286.",
+        "severity": "medium"
+      },
+      {
+        "area": "Supplier Management / Supplier change audit trail",
+        "issue": "No historical match, ungrounded.",
+        "severity": "medium"
+      },
+      {
+        "area": "Approval Workflow / Approval engine with threshold rules",
+        "issue": "No historical match, ungrounded.",
+        "severity": "medium"
+      },
+      {
+        "area": "Approval Workflow / Audit log of approvals",
+        "issue": "No historical match, ungrounded.",
+        "severity": "medium"
+      },
+      {
+        "area": "Approval Workflow / Return/rework and dispute handling",
+        "issue": "Low reliability with a score of 0.233.",
+        "severity": "medium"
+      },
+      {
+        "area": "ERP Integration (SAP) / Export generator and mapping engine",
+        "issue": "Low reliability with a score of 0.227.",
+        "severity": "medium"
+      }
+    ],
+    "summary": "The estimate has a medium overall confidence with a relatively high grounded task ratio of 0.912, indicating that most tasks are backed by historical matches. However, there are several weak points that need attention: tasks related to Supplier Management and Approval Workflow modules have both low reliability scores and lack historical grounding. Additionally, the ERP Integration has some tasks with low reliability, which calls for a careful review."
+  },
+  "proposal": null,
+  "status": "validated",
+  "errors": [],
+  "events": [
+    {
+      "node": "classifier_agent",
+      "label": "complexity",
+      "message": "high — The complexity is high due to multiple components including supplier management, invoice processing, automated approvals, ERP integration, and reporting require (6375 ms)"
+    },
+    {
+      "node": "structure_agent",
+      "label": "structure",
+      "message": "6 modules / 27 tasks"
+    },
+    {
+      "node": "human_gate_structure",
+      "label": "gate1",
+      "message": "6 modules approved"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Core data & access control (suppliers & platform core) / Data model & schema design: 32h (reliability 0.332)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Core data & access control (suppliers & platform core) / Supplier management CRUD & validation: 35h (reliability 0.344)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Core data & access control (suppliers & platform core) / Role-based access control and Azure AD integration: 35h (reliability 0.503)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Core data & access control (suppliers & platform core) / Excel import/migration utility: 23h (reliability 0.42)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Core data & access control (suppliers & platform core) / Reference data management: 38h (reliability 0.377)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice ingestion & automated extraction / Secure PDF upload and storage: 24h (reliability 0.429)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice ingestion & automated extraction / Automated data extraction (OCR): 40h (reliability 0.282)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice ingestion & automated extraction / Low-confidence/unreadable handling and manual review queue: 36h (reliability 0.263)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice ingestion & automated extraction / Validation and duplicate detection: 43h (reliability 0.3)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice ingestion & automated extraction / Attachment versioning and metadata tracking: 32h (reliability 0.234)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval workflow & audit trail / Approval rules implementation: 32h (reliability 0.268)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval workflow & audit trail / Approver UI (minimal for area heads) and admin UI: 33h (reliability 0.261)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval workflow & audit trail / Approval audit trail: 51h (reliability 0.228)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval workflow & audit trail / Business rules enforcement and post-approval handling: 37h (reliability 0.35)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & supervisory dashboard / Aggregation pipelines and materialized datasets: 23h (reliability 0.369)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & supervisory dashboard / Report API and UI with filters: 28h (reliability 0.354)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & supervisory dashboard / Area supervisor dashboard with simple graphs: 39h (reliability 0.498)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & supervisory dashboard / Report export and basic print layout: 22h (reliability 0.532)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP (SAP) integration / Integration specification with SAP team: 53h (reliability 0.327)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP (SAP) integration / Export connector and payload generation: 49h (reliability 0.257)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP (SAP) integration / Error handling, retry and reconciliation tooling: 34h (reliability 0.554)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP (SAP) integration / Integration testing and cutover validation: 48h (reliability 0.285)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Azure deployment, security & compliance / Azure architecture and Infrastructure-as-Code: 38h (reliability 0.354)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Azure deployment, security & compliance / Secrets and identity management: 36h (reliability 0.342)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Azure deployment, security & compliance / Data protection and GDPR controls: 35h (reliability 0.335)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Azure deployment, security & compliance / Operational readiness: CI/CD, monitoring and backups: 25h (reliability 0.282)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Azure deployment, security & compliance / Security validation and compliance review: 38h (reliability 0.345)"
+    },
+    {
+      "node": "recover_and_handover",
+      "label": "estimate",
+      "message": "1173.0h over 27 tasks (confidence high, 16 flagged, 9 recovered)"
+    },
+    {
+      "node": "analysis_agent",
+      "label": "analysis",
+      "message": "medium confidence, 100% grounded, 9 weak points"
+    },
+    {
+      "node": "human_gate_analysis",
+      "label": "gate2",
+      "message": "validated (want_proposal=None)"
+    },
+    {
+      "node": "classifier_agent",
+      "label": "complexity",
+      "message": "high — The complexity is high due to multi-component development including user management, invoice processing, approval workflows, ERP integration, and reporting func (4549 ms)"
+    },
+    {
+      "node": "structure_agent",
+      "label": "structure",
+      "message": "6 modules / 34 tasks"
+    },
+    {
+      "node": "human_gate_structure",
+      "label": "gate1",
+      "message": "6 modules approved"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Supplier Management / Supplier data model and DB schema: 37h (reliability 0.286)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Supplier Management / Supplier CRUD APIs with validation: 36h (reliability 0.286)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Supplier Management / Supplier UI (list, detail, edit, search): 28h (reliability 0.329)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Supplier Management / Bulk import / Excel migration for suppliers: 22h (reliability 0.389)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Supplier Management / Duplicate detection and merge/resolve tool: 43h (reliability 0.267)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Supplier Management / Supplier change audit trail: no analogue"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice Processing & Extraction / PDF upload UI and bulk import: 25h (reliability 0.462)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice Processing & Extraction / Secure storage and metadata indexing: 32h (reliability 0.252)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice Processing & Extraction / Automated extraction pipeline (Form Recognizer): 40h (reliability 0.278)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice Processing & Extraction / Asynchronous processing and retry (queue): 37h (reliability 0.442)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice Processing & Extraction / Flagging and manual review UI: 26h (reliability 0.342)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Invoice Processing & Extraction / Bulk invoice migration and duplicate detection: 50h (reliability 0.267)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval Workflow / Approval engine with threshold rules: no analogue"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval Workflow / Approver worklist and actions UI: 28h (reliability 0.277)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval Workflow / Audit log of approvals: no analogue"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval Workflow / Invoice lifecycle state machine: 38h (reliability 0.244)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval Workflow / Notification and reminder hooks: 24h (reliability 0.311)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Approval Workflow / Return/rework and dispute handling: 39h (reliability 0.233)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP Integration (SAP) / SAP integration requirements workshop: 45h (reliability 0.264)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP Integration (SAP) / Export generator and mapping engine: 46h (reliability 0.227)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP Integration (SAP) / Secure transport and delivery: 45h (reliability 0.277)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP Integration (SAP) / Reconciliation and error handling: 47h (reliability 0.388)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "ERP Integration (SAP) / Admin export dashboard and audit: 22h (reliability 0.46)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & Dashboard / Aggregation layer and materialized views: 23h (reliability 0.358)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & Dashboard / Dashboard UI and visualizations: 36h (reliability 0.434)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & Dashboard / Ad-hoc reports and exports: 22h (reliability 0.553)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & Dashboard / Access controls and data masking for PII: 36h (reliability 0.369)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Reporting & Dashboard / Performance tuning and caching for reports: 39h (reliability 0.432)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Platform, Security & Azure Deployment / Architecture and IaC provisioning: 38h (reliability 0.339)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Platform, Security & Azure Deployment / Authentication, authorization and RBAC: 35h (reliability 0.463)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Platform, Security & Azure Deployment / Data protection: encryption and key management: 36h (reliability 0.323)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Platform, Security & Azure Deployment / Monitoring, logging and incident runbooks: 26h (reliability 0.31)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Platform, Security & Azure Deployment / Compliance and data protection controls: 30h (reliability 0.297)"
+    },
+    {
+      "node": "estimate_task_hours",
+      "label": "task_hours",
+      "message": "Platform, Security & Azure Deployment / CI/CD, capacity planning and HA operations: 50h (reliability 0.314)"
+    },
+    {
+      "node": "recover_and_handover",
+      "label": "estimate",
+      "message": "1081.0h over 34 tasks (confidence medium, 39 flagged, 8 recovered)"
+    },
+    {
+      "node": "analysis_agent",
+      "label": "analysis",
+      "message": "medium confidence, 91% grounded, 7 weak points"
+    },
+    {
+      "node": "human_gate_analysis",
+      "label": "gate2",
+      "message": "validated (want_proposal=None)"
+    }
+  ]
+}

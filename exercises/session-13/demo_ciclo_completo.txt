@@ -1,0 +1,35 @@
+Cliente: Vale, os cuento. Queremos una plataforma interna para la gestión de facturas de nuestros proveedores. Ahora mismo lo hacemos con Excel y es un caos.
+
+Consultor: ¿Quiénes la van a usar?
+
+Cliente: Sobre todo el equipo de administración, unas doce personas. Y los jefes de área, que solo quieren ver informes.
+
+Consultor: ¿Qué tiene que hacer exactamente?
+
+Cliente: Primero, dar de alta proveedores: nombre, CIF, datos de contacto, cuenta bancaria. Segundo, subir facturas, idealmente en PDF, y que el sistema lea el importe y la fecha automáticamente. Si no puede leerlas, que las marque para revisión manual.
+
+Consultor: ¿Y la aprobación?
+
+Cliente: Ah, sí, importantísimo. Una factura por encima de cinco mil euros necesita la aprobación del jefe de área, y por encima de veinte mil, también del director financiero. Con dos niveles de aprobación. Y un histórico de quién aprobó qué y cuándo.
+
+Consultor: Entendido. ¿Integración con vuestro ERP?
+
+Cliente: Sí, trabajamos con SAP. Nos gustaría exportar las facturas aprobadas a SAP. No sé si eso es muy complicado.
+
+Consultor: Es una integración real, hay que tenerla en cuenta. ¿Y los informes?
+
+Cliente: Necesitamos ver gasto por proveedor, por mes y por centro de coste. Los jefes quieren un panel sencillo con gráficos, nada muy fancy.
+
+Consultor: ¿Alguna preferencia de tecnología o de despliegue?
+
+Cliente: Lo que vosotros veáis. Pero tiene que correr en nuestra nube, en Azure, y cumplir con la normativa de protección de datos. Las facturas llevan datos personales de los autónomos.
+
+Consultor: Vale. ¿Plazos?
+
+Cliente: Nos gustaría tener algo funcionando para el cierre del trimestre, pero entendemos que eso depende del alcance. Preferimos que esté bien a que esté rápido.
+
+Consultor: Última cosa: ¿cuántas facturas al mes?
+
+Cliente: Unas dos mil al mes entre todos los proveedores. En los picos de campaña, quizá tres mil.
+
+Consultor: Perfecto, con eso podemos dimensionarlo.

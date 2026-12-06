@@ -1,0 +1,5 @@
+extract_requirements: 9 requirements
+classify_components: 4 components
+search_budgets: 0 matches over 4 components
+generate_estimate: 4 components, total 0h
+validate_and_consolidate: needs_review (5 issues)

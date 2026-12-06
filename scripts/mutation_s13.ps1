@@ -14,6 +14,11 @@
         app/domain/graph/build.py
         app/domain/graph/artifacts.py
         app/domain/agent_estimation.py
+        app/domain/graph/agents/_common.py
+        app/domain/graph/agents/gates.py
+        app/domain/graph/build_live.py
+        app/domain/graph/state.py
+        app/domain/graph/live_state.py
 
     The gate is judged on the MAPPED rate: a mutant no selected test reaches is a
     coverage finding, reported, never counted as a kill. Presentation code (the
@@ -47,7 +52,12 @@ $targets = @(
     "app/domain/graph/nodes.py",
     "app/domain/graph/build.py",
     "app/domain/graph/artifacts.py",
-    "app/domain/agent_estimation.py"
+    "app/domain/agent_estimation.py",
+    "app/domain/graph/agents/_common.py",
+    "app/domain/graph/agents/gates.py",
+    "app/domain/graph/build_live.py",
+    "app/domain/graph/state.py",
+    "app/domain/graph/live_state.py"
 )
 
 Write-Host "Session-13 mutation gate (threshold ${Threshold}% of applied mutants)"
@@ -62,17 +72,21 @@ Write-Host '  docker compose exec api sh -c "cd /srv/app && uv run mutmut result
 if ($DryRun) { exit 0 }
 
 Write-Host ''
-Write-Host 'Narrowing source_paths to the six Session-13 targets...'
+Write-Host 'Narrowing source_paths to the Session-13 targets...'
 $backup = 'var/pyproject.mutation-backup.toml'
 New-Item -ItemType Directory -Force -Path var | Out-Null
 Copy-Item pyproject.toml $backup -Force
 
-$text = Get-Content pyproject.toml -Raw
+$text = [System.IO.File]::ReadAllText("pyproject.toml")
 $start = $text.IndexOf('source_paths = [')
 $end = $text.IndexOf(']', $start) + 1
 $block = "source_paths = [`n" + (($targets | ForEach-Object { "    `"$_`"," }) -join "`n") + "`n]`n"
 $text = $text.Substring(0, $start) + $block + $text.Substring($end)
-Set-Content -Path pyproject.toml -Value $text -NoNewline
+# [System.IO.File], NOT Set-Content: a PowerShell text round-trip adds a BOM and can
+# rewrite UTF-8 as cp1252 (the encoding trap this repo has hit twice).
+[System.IO.File]::WriteAllText(
+    (Join-Path (Get-Location) "pyproject.toml"), $text, (New-Object System.Text.UTF8Encoding($false))
+)
 
 try {
     docker compose exec -T api sh -c 'cd /srv/app && rm -rf mutants && uv run mutmut run --max-children 4'

@@ -1,0 +1,38 @@
+SUPERVISOR FLOW (multi-agent, confidence-triggered human gate)
+
+estimation_id : mocked
+status        : validated
+confidence    : 0.9
+
+ROUTING (who decided, and why):
+  step 0: -> requirements_extractor [llm] scripted step 1
+  step 1: -> budget_searcher [llm] scripted step 2
+  step 2: -> estimate_generator [llm] scripted step 3
+  step 3: -> coherence_validator [llm] scripted step 4
+  step 4: -> finish [llm] scripted step 5
+
+AUDIT TRAIL (agent / action / outcome):
+  step 1 requirements_extractor extract_requirements -> ok
+  step 1 requirements_extractor classify_components -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator consolidate_estimate -> ok
+  step 4 coherence_validator tool:validate_estimate -> ok
+  step 5 human review_decision -> ok
+
+HUMAN DECISIONS:
+  {'decision': 'approve'}
+
+total_hours   : 320
+confidence    : high
+
+errors:
+

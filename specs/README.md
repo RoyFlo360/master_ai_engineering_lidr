@@ -10,6 +10,13 @@ spec is a bug in one of the two — decide which, then fix it.
 > **004–006**, so that the numbers follow the order the system was actually built in.
 > An older note saying "spec 001/002/003" about the typed flow, usage reporting or the
 > totals means 004/005/006 today. No number was reused.
+>
+> **Renumbering, 2026-12-06.** The Session-13 live graph was drafted as **030** while
+> **029** was held for the Session 14 supervisor. Session 14 has not been written, and
+> the live graph has been built, so the two swap: **029** is the Session 13 live graph
+> (Implemented), **030** is reserved for the Session 14 supervisor (planned). Same rule
+> as above — numbers follow the build order — and 029 had never been used, so no number
+> is reused. A note saying "spec 030" about the live graph means 029 today.
 
 ## Workflow
 
@@ -25,7 +32,8 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
 
 ## Rules
 
-- One spec per change, numbered in creation order. Numbers are never reused.
+- One spec per change, numbered in the order the work **landed** (creation order where
+  it matches; see the two renumbering notes above). Numbers are never reused.
 - Write the API contract as it will actually be called: fields, types, status codes.
 - "Verification" means evidence, not intention — name the tests and paste the output
   that proves it. If something was not verified, say so in its own line. A spec that
@@ -109,6 +117,10 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
   — Implemented · a fifth Streamlit tab that triggers and renders runs, plus the `exercises/session-13/` artifact bundle
 - [028 — Build-time and image-size reduction](028-build-time-and-image-size.md)
   — Implemented · one shared `estimator:local` image so Compose builds the Dockerfile once instead of twice, a BuildKit cache mount for uv so the 6.4 GB wheel cache stops being a layer and survives rebuilds, and a `.dockerignore` that excludes everything the Dockerfile does not `COPY`. Measured: two 20.6 GB images → one; the 13.6 GB dependency layer loses the 6.4 GB cache. No code or API change
+- [029 — Session 13 live: two human gates, a `Send` fan-out and an agent package](029-session-13-live-graph.md)
+  — Implemented · a keyed `merge_task_hours` reducer, a per-task `Send` fan-out, two `interrupt()` gates, the agent package, and a second compiled graph (`build_live_graph`) that leaves `POST /v1/estimate/graph` untouched
+- [030 — Session 14 supervisor: model-owned routing, least privilege, human-in-the-loop](030-session-14-supervisor.md)
+  — Implemented · a hand-built `StateGraph` + `Command` router with three deterministic brakes, `AGENT_PRIVILEGES` + `guarded_dispatch`, a confidence-triggered `interrupt()` gate with typed approve/adjust/reject, and a third compiled graph at `/v1/estimate/supervisor`
 
 ## How these were written
 

@@ -18,7 +18,7 @@ cache stays a no-op. The API does not depend on Redis to answer.
 browser
    |
    v
-streamlit  :8501   streamlit_app_loader.py (typed + conversational + grounded RAG + agent + graph tabs)
+streamlit  :8501   streamlit_app_loader.py (typed + conversational + grounded RAG + agent + graph + live graph tabs)
    |  HTTP, ESTIMATOR_API_BASE_URL=http://api:8000
    v
 api  :8000         uvicorn app.main:app --reload --reload-dir app
@@ -77,25 +77,31 @@ the only switch between the two; the SQL is portable.
 | `POST /v1/estimate/agent` | `app/generation/agentic/router.py` | `agent_loop.run_estimation_agent` → raw Responses API; `agent_tools` (`search_budgets` wraps `retrieve()`) | `app/generation/agentic/agent_schemas.py` | `get_async_openai_client` (S12) |
 | `POST /v1/estimate/agent/structure`, `POST /v1/estimate/agent/hours` | same router | `app/domain/agent_estimation.py` conductor → `run_structure_agent` / `run_task_hours_recovery_agent` + `task_hours` + `make_retrieval_backend` | `GenerateResult` / `TaskHoursResult` (S13) | `get_async_openai_client` (S13) |
 | `POST /v1/estimate/graph` | `app/routers/estimate_graph.py` | `app.state.graph` (a compiled LangGraph `StateGraph` built in `lifespan`) → five nodes over `app/domain/graph` | `app/domain/schemas/graph_estimation.py` (S13) | none — the graph and its checkpointer are app state |
+| `POST /v1/estimate/graph/live` (+ `/{id}/resume`, `/{id}/state`, `/stream`, `/{id}/resume-stream`, `/{id}/progress`, `/{id}/proposal`) | `app/routers/estimate_graph_live.py` | `app.state.live_graph` (a second compiled `StateGraph`, `build_live.py`) → the agents in `app/domain/graph/agents/` with a `Send` fan-out and two `interrupt()` gates; `live_state` derives `GraphRunState`, `activity` feeds `/progress` | `app/domain/schemas/graph_estimation.py` (S13 live) | `get_graph_activity` (Redis or in-process); the graph shares the S13 checkpointer |
+| `POST /v1/estimate/supervisor` (+ `/{id}/resume`, `/{id}/state`) | `app/routers/estimate_supervisor.py` | `app.state.supervisor_graph` (a third compiled `StateGraph`, `app/domain/graph/supervisor/build.py`) → a hand-built `Command` router with a step budget, a legality guard and a fallback ladder, four agents gated by `AGENT_PRIVILEGES`, and one confidence-triggered `interrupt()` gate; `app/domain/graph/supervisor/contract.py` derives `SupervisorRunState` | `app/domain/schemas/supervisor_estimation.py` (S14) | the graph shares the same checkpointer, with `s14:<id>` thread ids |
 | `POST /embeddings/index/runs`, `GET /embeddings/index/jobs/{id}`, `GET /embeddings/index/stats` | `app/routers/corpus_index.py` | `CorpusIndexService` → `RagIngestService` per document; `ChunkStore.corpus_stats` | `corpus_index.py` models | `get_corpus_index_service`, `get_chunk_store` (S12) |
 | `GET/PUT /api/v1/config/retrieval` | `app/routers/runtime_config_router.py` | `app/runtime_config.py` (Redis hash, `Settings` fallback) | router-local | — (S12) |
 | `POST /api/v1/ingestion/runs`, `GET /api/v1/ingestion/jobs/{id}` | `app/routers/ingestion.py` | `app/ingestion/orchestrator.py` + repositories | `app/schemas/ingestion.py` | catalog, loader, registry, job session factory |
 
-Thirty paths appear in the OpenAPI document (thirty-one operations: the config
-route answers `GET` and `PUT`). `/docs` and `/redoc` are FastAPI's own pages, served
-because `app/main.py` passes `docs_url` and `redoc_url` explicitly.
+Forty paths appear in the OpenAPI document (forty-one operations: the
+config route answers `GET` and `PUT`, and the two newer graphs add their verbs). `/docs` and
+`/redoc` are FastAPI's own pages, served because `app/main.py` passes `docs_url` and
+`redoc_url` explicitly.
 
 ### Layering
 
 ```text
 app/routers/*, app/generation/rag/estimate_router.py,
-app/generation/rag/retrieval/router.py, app/routers/estimate_graph.py
+app/generation/rag/retrieval/router.py, app/routers/estimate_graph.py,
+app/routers/estimate_graph_live.py, app/routers/estimate_supervisor.py
                        HTTP only: parse, delegate, translate exceptions
         |
         v
 app/domain/*           conductors that compose two generation siblings:
-                       agent_estimation.py (the two-phase agent) and
-                       graph/ (the LangGraph StateGraph)
+                       agent_estimation.py (the two-phase agent),
+                       graph/ (the LangGraph StateGraph),
+                       graph/agents/ + build_live.py (the live multi-agent flow)
+                       and graph/supervisor/ (the model-routed supervisor)
 app/services/*         pipeline logic, provider calls, caches, orchestration
 app/generation/rag/*   the four retrieval configurations, the estimation chain,
                        task_hours (per-task consensus), agent_retrieval
@@ -246,7 +252,8 @@ Full step-by-step detail, including state and cost semantics, is in
 | Ingestion jobs, pseudonym mappings | Postgres volume (or `var/estimator.db`) | survives | survives | shared |
 | Estimate idempotency store (`IdempotencyStore`) | process memory, 256 entries FIFO | lost | lost | forked, not shared |
 | Runtime quality toggles | Redis hash `estimator:runtime_config`, `Settings` fallback | survives | survives | shared |
-| Graph checkpoints (`checkpoints`, `checkpoint_writes`, `checkpoint_blobs`) | Postgres volume, created by `AsyncPostgresSaver.setup()` | survives | survives | shared |
+| Graph checkpoints (`checkpoints`, `checkpoint_writes`, `checkpoint_blobs`) | Postgres volume, created by `AsyncPostgresSaver.setup()`; shared by the pre-work and live graphs (`s13l:` thread prefix) | survives | survives | shared |
+| Live-graph activity feed (`graph:activity:<id>`) | Redis list with a TTL, in-process dict when Redis is unreachable | lost | lost | shared (Redis) / per worker (fallback) |
 | Graph checkpoints on a laptop/SQLite run | process memory (`MemorySaver`) | lost | lost | per worker |
 | Browser state (`st.session_state`) | Streamlit process | lost | lost on rerun | per session |
 

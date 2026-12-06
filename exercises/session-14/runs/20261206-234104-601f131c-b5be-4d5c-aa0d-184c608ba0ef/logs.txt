@@ -1,0 +1,30 @@
+estimation_id : 601f131c-b5be-4d5c-aa0d-184c608ba0ef
+state         : completed (validated)
+confidence    : 0.043
+total         : 154h over 7 components
+routing steps : 5   denied calls: 0
+
+routing:
+  step 0: -> requirements_extractor [llm] The state has a transcript but is missing requirements and components, making this agent the only one that can produce them.
+  step 1: -> budget_searcher [llm] The state has components classified but no budget matches yet; the budget_searcher can provide the necessary budget references for the components.
+  step 2: -> estimate_generator [llm] The state has budget matches for 4 components but not an estimate; the estimate_generator is needed to consolidate the budget matches into an estimate.
+  step 3: -> coherence_validator [llm] The state has an estimate produced, but validation has not been run yet, making the coherence_validator the next agent to act.
+  step 4: -> finish [llm] The estimate has been produced and validated, completing the process successfully.
+
+audit:
+  step 1 requirements_extractor extract_requirements -> ok
+  step 1 requirements_extractor classify_components -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 2 budget_searcher tool:search_budgets -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator tool:calculate_estimate -> ok
+  step 3 estimate_generator consolidate_estimate -> ok
+  step 4 coherence_validator tool:validate_estimate -> ok
+  step 5 human review_decision -> ok
