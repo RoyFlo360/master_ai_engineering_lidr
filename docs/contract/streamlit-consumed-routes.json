@@ -1,0 +1,40 @@
+{
+  "$comment": [
+    "Spec 031 — the cross-layer contract, as data.",
+    "Every route the Streamlit clients call on the API, with the path template the API",
+    "publishes in its OpenAPI document. Extracted from streamlit_*.py.",
+    "",
+    "scripts/check_contract.py validates this file against the live OpenAPI schema, and",
+    "tests/test_contract.py asserts the same thing inside the suite. When this fails, one",
+    "of the two layers moved without the other — exactly the breakage a contract test",
+    "exists to catch.",
+    "",
+    "The pattern is stack-agnostic: any HTTP client would produce the same list."
+  ],
+  "routes": [
+    { "client": "streamlit_app_loader", "method": "post", "path": "/api/v1/new-estimate" },
+    { "client": "streamlit_app_loader", "method": "get",  "path": "/api/v1/usage" },
+    { "client": "streamlit_app_loader", "method": "post", "path": "/sessions" },
+    { "client": "streamlit_app_loader", "method": "get",  "path": "/sessions/{session_id}" },
+    { "client": "streamlit_app_loader", "method": "post", "path": "/sessions/{session_id}/estimate" },
+
+    { "client": "streamlit_app", "method": "post", "path": "/api/v1/estimate/stream" },
+    { "client": "streamlit_app_estimation_api", "method": "post", "path": "/api/v1/estimate" },
+
+    { "client": "streamlit_rag_tab", "method": "post", "path": "/v1/estimate/from-transcript" },
+    { "client": "streamlit_rag_tab", "method": "get",  "path": "/api/v1/config/retrieval" },
+    { "client": "streamlit_rag_tab", "method": "put",  "path": "/api/v1/config/retrieval" },
+
+    { "client": "streamlit_agent_tab", "method": "post", "path": "/v1/estimate/agent" },
+
+    { "client": "streamlit_graph_tab", "method": "post", "path": "/v1/estimate/graph" },
+
+    { "client": "streamlit_live_graph_tab", "method": "post", "path": "/v1/estimate/graph/live" },
+    { "client": "streamlit_live_graph_tab", "method": "post", "path": "/v1/estimate/graph/live/{estimation_id}/resume" },
+    { "client": "streamlit_live_graph_tab", "method": "get",  "path": "/v1/estimate/graph/live/{estimation_id}/state" },
+
+    { "client": "streamlit_supervisor_tab", "method": "post", "path": "/v1/estimate/supervisor" },
+    { "client": "streamlit_supervisor_tab", "method": "post", "path": "/v1/estimate/supervisor/{estimation_id}/resume" },
+    { "client": "streamlit_supervisor_tab", "method": "get",  "path": "/v1/estimate/supervisor/{estimation_id}/state" }
+  ]
+}

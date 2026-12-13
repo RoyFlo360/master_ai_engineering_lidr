@@ -15,6 +15,8 @@ from typing import Any, Callable
 
 import streamlit as st
 
+from app.http_auth import service_auth_headers
+
 API_BASE_URL = getenv("ESTIMATOR_API_BASE_URL", "http://localhost:8000").rstrip("/")
 ESTIMATE_PATH = "/v1/estimate/agent"
 DEFAULT_TIMEOUT = 180.0
@@ -203,7 +205,9 @@ def post_estimate(
 
     url = estimate_url(base_url)
     http = client or httpx
-    response = http.post(url, json=payload, timeout=DEFAULT_TIMEOUT)
+    response = http.post(
+        url, json=payload, timeout=DEFAULT_TIMEOUT, headers=service_auth_headers()
+    )
     response.raise_for_status()
     return response.json()
 

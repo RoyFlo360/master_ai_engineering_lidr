@@ -1,0 +1,22 @@
+# Failure mode #3 (BROKEN) — the client points at localhost.
+#
+# The defect: inside a container, `localhost` is the CONTAINER ITSELF, not the host and not
+# the API. So `http://localhost:8000` from the Streamlit container tries to reach port 8000
+# on the Streamlit container — where nothing is listening — and every request fails with
+# "connection refused".
+#
+# The fix is the SERVICE NAME: `http://api:8000`, which Docker's internal DNS resolves.
+
+services:
+  api:
+    image: estimator:local
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  streamlit:
+    image: estimator:local
+    command: streamlit run streamlit_app_loader.py
+    environment:
+      # BROKEN: localhost is the Streamlit container, not the API.
+      ESTIMATOR_API_BASE_URL: http://localhost:8000
+    depends_on:
+      - api

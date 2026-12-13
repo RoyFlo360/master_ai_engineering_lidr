@@ -43,8 +43,20 @@ router = APIRouter(prefix="/v1/estimate", tags=["estimate-supervisor"])
 _THREAD_PREFIX = "s14"
 
 
+def thread_id_for(estimation_id: str) -> str:
+    """The ONE place the supervisor's thread id is derived.
+
+    Start and resume must agree on this value or the resume is really a fresh
+    ``ainvoke`` and the paused run is orphaned (see
+    ``exercises/session-14/failure_modes/interrupt_no_resume.py``). The prefix keeps the
+    supervisor's thread off the live graph's ``s13l:`` thread on the one shared
+    checkpointer.
+    """
+    return f"{_THREAD_PREFIX}:{estimation_id}"
+
+
 def _thread_config(estimation_id: str) -> dict:
-    return {"configurable": {"thread_id": f"{_THREAD_PREFIX}:{estimation_id}"}}
+    return {"configurable": {"thread_id": thread_id_for(estimation_id)}}
 
 
 def _require_graph(request: Request):

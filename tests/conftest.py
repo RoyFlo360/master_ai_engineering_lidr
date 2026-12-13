@@ -4,6 +4,7 @@ Every test gets the same hermetic ``Settings`` instance, injected into the
 modules under test through ``get_settings``. Nothing here touches the network.
 """
 
+import os
 from types import SimpleNamespace
 
 import openai
@@ -11,9 +12,47 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.services import llm_service
 from tests.factories import FakeLLM, build_settings
+
+
+#: Environment variables the suite must never inherit from a developer's machine or the
+#: root ``.env``. Deliberately ONE key: the service token is the only value whose presence
+#: changes every route's status code, so it is the only one worth forcing. Other settings
+#: have code defaults the tests assert against, and pinning them to ``""`` would break
+#: their type parsing (an empty ``AGENT_MODEL`` fails the model allow-list, for instance).
+_GUARDED_ENV_KEYS = ("AI_SERVICE_TOKEN",)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def hermetic_environment():
+    """Make the suite independent of the developer's root ``.env``.
+
+    ``Settings`` declares ``env_file=<repo>/.env`` and ``extra="forbid"``, so a value in
+    that file (or the shell) reaches every ``Settings()`` built at test time. The one that
+    would hurt most is ``AI_SERVICE_TOKEN``: with it set, every ``TestClient(app)`` that
+    enters the real app 401s on every guarded route — a confusing, environment-dependent
+    failure.
+
+    This pins the token to an EMPTY string rather than deleting it, for the whole session.
+    Deleting is not enough: ``Settings`` also reads the root ``.env`` FILE, so a real token
+    there would still arrive. An environment variable outranks the file, and an empty value
+    makes the setting falsy — which is exactly what disables the guard.
+
+    Tests that need a token set it explicitly on the module under test (see
+    ``test_service_token.py``), which overrides this.
+    """
+    saved = dict(os.environ)
+    for key in _GUARDED_ENV_KEYS:
+        os.environ[key] = ""
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+        get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)

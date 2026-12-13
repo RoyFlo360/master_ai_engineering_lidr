@@ -90,7 +90,7 @@ def _render(state: dict, decisions: list[dict]) -> str:
 
 
 async def _run(*, transcript: str, estimation_id: str, memory: bool, decision: str,
-               overrides: dict | None):
+               overrides: dict | None, compete: bool = False, persist: bool = False):
     """Invoke the graph; resume the gate with the CLI's decision if it pauses."""
     from langgraph.types import Command
 
@@ -99,6 +99,7 @@ async def _run(*, transcript: str, estimation_id: str, memory: bool, decision: s
     config = {"configurable": {"thread_id": f"s14:{estimation_id}"}}
     payload = {"transcript": transcript, "estimation_id": estimation_id}
     decisions: list[dict] = []
+    build_kwargs = {"competitive": compete, "sandboxed": persist}
 
     async def _drive(graph):
         await graph.ainvoke(payload, config)
@@ -117,13 +118,13 @@ async def _run(*, transcript: str, estimation_id: str, memory: bool, decision: s
     if memory:
         from langgraph.checkpoint.memory import MemorySaver
 
-        state = await _drive(build_supervisor_graph(MemorySaver()))
+        state = await _drive(build_supervisor_graph(MemorySaver(), **build_kwargs))
         kind = "memory"
     else:
         from app.domain.graph.checkpointer import open_checkpointer
 
         async with open_checkpointer() as checkpointer:
-            state = await _drive(build_supervisor_graph(checkpointer))
+            state = await _drive(build_supervisor_graph(checkpointer, **build_kwargs))
         kind = "postgres"
     return state, {"checkpointer": kind, "decisions": decisions}
 
@@ -324,6 +325,7 @@ async def _main_async(args: argparse.Namespace) -> int:
     print(f"transcript    : {transcript_path}")
     print(f"checkpointer  : {'MemorySaver' if args.memory else 'AsyncPostgresSaver'}")
     print(f"decision      : {args.decision}")
+    print(f"variant       : competitive={args.compete} · sandboxed={args.persist}")
     print(f"estimation_id : {estimation_id}\n")
 
     state, meta = await _run(
@@ -332,6 +334,8 @@ async def _main_async(args: argparse.Namespace) -> int:
         memory=args.memory,
         decision=args.decision,
         overrides=overrides,
+        compete=args.compete,
+        persist=args.persist,
     )
     rendered = _render(state, meta["decisions"])
     print(rendered)
@@ -378,6 +382,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--overrides",
         help="Path to a JSON file of estimate_overrides, used when --decision adjust.",
+    )
+    parser.add_argument(
+        "--compete",
+        action="store_true",
+        help="Run the estimate step as a conservative-vs-aggressive competition (S14 live).",
+    )
+    parser.add_argument(
+        "--persist",
+        action="store_true",
+        help="Append the sandboxed persistence agent after the gate (S14 live).",
     )
     parser.add_argument("--out", help="Write the rendered run to this file.")
     parser.add_argument(

@@ -33,7 +33,7 @@ uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost
 ```
 
 The suite is hermetic: it reads no `.env`, reaches no provider, and needs no Redis or
-database. Measured today: **1572 passed, 25 skipped** — the skips are the opt-in
+database. Measured today: **1722 passed, 25 skipped** — the skips are the opt-in
 Postgres modules (the `postgres` marker).
 
 To replay the persistence tests against a real database:
@@ -46,7 +46,8 @@ uv run pytest -q -m postgres                   # 24 passed against the live data
 ### Docker
 
 ```shell
-# The api service runs `alembic upgrade head` before uvicorn, so bring Postgres up
+# The api service's ENTRYPOINT runs `alembic upgrade head` before uvicorn (spec 031),
+# so bring Postgres up first. The UI sets RUN_MIGRATIONS=false and does not migrate.
 docker compose up -d --build                   # postgres + redis + api + streamlit
 docker compose ps
 docker compose logs -f api
@@ -58,10 +59,13 @@ docker compose down                            # stop and remove (names the volu
 docker compose down -v                         # also drops the Postgres volume
 ```
 
-Service names are `postgres`, `redis`, `api` and `streamlit`. The repository is
-bind-mounted at `/srv/app`; `uvicorn` reloads changes under `app/`, and Streamlit
-reruns on save. `pyproject.toml`, `uv.lock` and `Dockerfile` changes require
-`--build`.
+Service names are `postgres`, `redis`, `api` and `streamlit`. **Only `streamlit` publishes a
+host port** on the strict file — the API, Postgres and Redis are reachable only by service
+name inside the network (spec 031). The image is self-contained (no source bind mount; only
+`exercises/` is mounted for run bundles), and `docker-entrypoint.sh` applies migrations
+before uvicorn starts. For hot reload plus an API port on 8000, use the dev override:
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up`. `pyproject.toml`,
+`uv.lock` and `Dockerfile` changes require `--build`.
 
 #### Build time (spec 028)
 
@@ -394,15 +398,25 @@ Artifacts are gitignored.
 
 ## Ports
 
-| Service | Host | Container | Override |
-| --- | --- | --- | --- |
-| API | 8000 | 8000 | `API_PORT` |
-| Streamlit | 8501 | 8501 | `STREAMLIT_PORT` |
-| Redis | 6379 | 6379 | `REDIS_PORT` |
-| RedisInsight (Redis Stack) | 8001 | 8001 | `REDIS_INSIGHT_PORT` |
+**Only the UI is published in the strict compose** (spec 031). The API, Postgres and Redis
+are reachable only by service name inside the compose network.
+
+| Service | Host (strict) | Host (dev override) | Container | Override |
+| --- | --- | --- | --- | --- |
+| Streamlit | 8501 | 8501 | 8501 | `STREAMLIT_PORT` |
+| API | — | 8000 | 8000 | `API_PORT` |
+| Postgres | — | 5433 | 5432 | `POSTGRES_PORT` |
+| Redis | — | 6379 | 6379 | `REDIS_PORT` |
+| RedisInsight (Redis Stack) | — | 8001 | 8001 | `REDIS_INSIGHT_PORT` |
+
+`curl http://localhost:8000/health` from the host **fails on the strict file** — that is the
+boundary, and `scripts/smoke_test.py` checks it. Use
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up` to get the dev ports back.
 
 `/docs` and `/redoc` are served by the API; `/health` returns
-`{status, version, environment}`.
+`{status, version, environment}` and touches no dependency. `/health/ready` (spec 031)
+returns `{status, checks}` and **503** when the database or Redis is unreachable. Both probes
+are exempt from `X-Service-Token`: a container healthcheck cannot carry a secret.
 
 ## Environment variables
 
@@ -523,7 +537,7 @@ conversational flows are provider-agnostic through LiteLLM.
 | `gpt-4o-mini` calls fail with an auth error | The DeepSeek key was sent to an OpenAI model | Set `OPENAI_API_KEY`; `_api_key_for` routes by model prefix |
 | Totals reset to zero without a restart | uvicorn `--reload` replaced the worker | Expected; the ledger is process-local |
 | Sessions vanish | API restart or a second worker | Expected; the store is process-local and not shared |
-| Streamlit page cannot start in the container | The image copies only the two older clients; the loader arrives through the bind mount | Run compose with the bind mount, or add the file to the image |
+| Streamlit page cannot start in the container | `RUN_MIGRATIONS` was left on and the UI has no database; or an image predating spec 031 (it copied only two client modules) | The strict compose sets `RUN_MIGRATIONS: "false"` on `streamlit`; rebuild so the image carries all eight `streamlit_*.py` |
 | `.env` missing | `Settings` raises at startup | Copy `.env.example` to `.env` and set a key |
 | Streaming returns an `error` frame | Provider failure after the stream started | The HTTP status is already 200; read the frame and the `estimate_stream_failed` log |
 | `rerank=true` returns 502 | The cross-encoder did not load: no weights, no network, or a broken `torch` install | Run `docker compose exec api python -m app.generation.rag.retrieval.verify_reranker`; first use downloads ~120 MB into `HF_HOME`/`hf_cache`. `rerank=false` keeps working |
@@ -788,7 +802,7 @@ uv run pytest tests/test_embedding_schemas.py tests/test_embedding_chunker.py `
   tests/test_embedding_performance.py tests/test_embedding_security.py `
   tests/test_compare_cli.py -q            # 90 passed
 
-uv run pytest -q                          # 1572 passed, 25 skipped
+uv run pytest -q                          # 1722 passed, 25 skipped
 
 $env:TEST_DATABASE_URL="postgresql+psycopg://estimator:estimator@localhost:5433/estimator"
 uv run pytest -q -m postgres              # 24 passed

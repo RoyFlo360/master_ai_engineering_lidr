@@ -1,0 +1,45 @@
+# The DEVELOPMENT override (spec 031). Not the deliverable.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# It restores what the strict file deliberately removes:
+#
+#   1. Published host ports — including the API's 8000. The strict file is the boundary;
+#      this one is a convenience for curling the API directly and opening /docs.
+#   2. Source bind mounts, so edits to Python files apply without a rebuild.
+#   3. Hot reload (`--reload` in uvicorn, run-on-save in Streamlit).
+#
+# NEVER use this file as the reference for how the system is deployed: it publishes ports
+# that a deploy would close, and mounts a source tree a deploy would bake into the image.
+# Compose MERGES mappings, so each `ports:` here ADDS to the strict file's list.
+
+services:
+  api:
+    # Restore the local API port the strict file removed (check 3 of the exercise).
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    environment:
+      # Windows bind mounts do not emit inotify events, so poll for changes.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - .:/srv/app
+      - hf_cache:/root/.cache/huggingface
+    ports:
+      - "${API_PORT:-8000}:8000"
+
+  postgres:
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+
+  redis:
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_INSIGHT_PORT:-8001}:8001"  # RedisInsight UI
+
+  streamlit:
+    environment:
+      # Streamlit's own reload, only useful with a bind mount.
+      STREAMLIT_SERVER_RUN_ON_SAVE: "true"
+      # Windows bind mounts do not emit inotify events, so poll for changes.
+      STREAMLIT_SERVER_FILE_WATCHER_TYPE: poll
+    volumes:
+      - .:/srv/app

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Confidence = Literal["low", "medium", "high"]
 
@@ -176,3 +176,72 @@ class SupervisorDecision(BaseModel):
     confidence: Confidence = Field(
         default="medium", description="How sure the router is about this hand-over."
     )
+
+
+# --------------------------------------------------------------------------- #
+# Session 14 (live) — the competition pattern's LLM I/O models                #
+# --------------------------------------------------------------------------- #
+Stance = Literal["conservative", "aggressive"]
+
+
+class EstimateProposal(BaseModel):
+    """One competing estimate produced from a single stance.
+
+    Two estimators produce these INDEPENDENTLY from substantively different priors — not
+    "the same estimate but more/less cautious". The divergence between the two totals is
+    the signal worth having: a wide spread means the project carries structural
+    uncertainty the grounding cannot resolve, and that is exactly when a human should
+    look. The number alone is cheap; the disagreement is the information.
+    """
+
+    stance: Stance = Field(description="Which estimator produced this proposal.")
+    total_hours: int = Field(
+        ge=0, description="This stance's headline effort in engineer-hours."
+    )
+    assumptions: list[str] = Field(
+        default_factory=list,
+        description="The load-bearing assumptions this number rests on.",
+    )
+    risks: list[str] = Field(
+        default_factory=list,
+        description="What could make the real effort diverge from this number.",
+    )
+    reasoning: str = Field(description="One paragraph: how the number was reached.")
+
+
+class SynthesizedEstimate(BaseModel):
+    """The synthesizer's output: a RANGE, never an average.
+
+    Averaging the two proposals destroys the only useful thing the disagreement
+    produced. ``low``/``high`` bracket the honest uncertainty; the open questions are
+    what a human would need answered to collapse it into a single number.
+
+    A ``model_validator`` refuses an inverted range so a confused model cannot smuggle
+    ``low > high`` into the state and break every consumer downstream.
+    """
+
+    low: int = Field(ge=0, description="Lower bound of the bracketed effort, in hours.")
+    high: int = Field(ge=0, description="Upper bound of the bracketed effort, in hours.")
+    assumptions: list[str] = Field(
+        default_factory=list,
+        description="The few beliefs that most move the number between low and high.",
+    )
+    open_questions: list[str] = Field(
+        default_factory=list,
+        description="What a human would need answered to collapse the range.",
+    )
+    confidence: Confidence = Field(
+        default="medium",
+        description="Confidence in a SINGLE number — a wide range is low confidence, "
+        "however sure each estimator was of its own figure.",
+    )
+    reasoning: str = Field(description="Why this bracket, not an average.")
+
+    @model_validator(mode="after")
+    def low_must_not_exceed_high(self) -> "SynthesizedEstimate":
+        if self.low > self.high:
+            raise ValueError(
+                f"synthesized range is inverted: low={self.low} > high={self.high}; "
+                "the synthesizer must return a bracket, not a subtraction"
+            )
+        return self

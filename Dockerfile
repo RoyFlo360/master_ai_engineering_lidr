@@ -16,8 +16,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /bin/uv
 WORKDIR /srv/app
 
 # Dependencies first, so editing application code never invalidates this layer.
-# The project itself is not installed: nothing imports it, and at run time the
-# source is bind-mounted over /srv/app anyway.
+# The project itself is not installed: nothing imports it, and the runtime code is
+# COPYed below (the dev override bind-mounts the source on top for hot reload).
 COPY pyproject.toml uv.lock ./
 # The uv cache lives in a BuildKit cache mount, not in the layer. Two consequences,
 # both measured (spec 028): the ~6.4 GB of downloaded wheels no longer end up inside
@@ -30,15 +30,28 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project
 
 COPY app/ ./app/
-COPY streamlit_app.py streamlit_app_estimation_api.py ./
+# The WHOLE client surface, not just the two standalone apps (spec 031, Track A1). The
+# compose command runs `streamlit_app_loader.py`, which imports the six tab modules; if
+# any one of them is missing the container starts and then dies on the import. The dev
+# override bind-mounts the repo over these, but the strict image must stand alone.
+COPY streamlit_app.py streamlit_app_estimation_api.py streamlit_app_loader.py ./
+COPY streamlit_agent_tab.py streamlit_graph_tab.py streamlit_live_graph_tab.py ./
+COPY streamlit_rag_tab.py streamlit_supervisor_tab.py ./
 COPY .streamlit/ ./.streamlit/
 # Session 7: the container needs the CLI scripts, the sample/seed data and the
-# migration environment. docker-compose bind-mounts the repo anyway; these
-# COPYs keep a standalone image functional.
+# migration environment. A standalone image (and the strict compose, which has no bind
+# mount) needs these COPYed — the entrypoint runs alembic against alembic/.
 COPY scripts/ ./scripts/
 COPY data/ ./data/
 COPY alembic/ ./alembic/
 COPY alembic.ini ./
+# Migrations run from the entrypoint so a plain `docker run` also arrives at a migrated
+# schema. No HEALTHCHECK here on purpose: one image serves both services, so a Dockerfile
+# probe would run inside the Streamlit container and check the wrong port. Probes live in
+# docker-compose.yml, per service (spec 031, gotcha 114).
+COPY docker-entrypoint.sh ./
+RUN chmod +x ./docker-entrypoint.sh
 
 EXPOSE 8000 8501
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

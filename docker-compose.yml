@@ -1,87 +1,97 @@
-# The whole stack: Redis, the API and the Streamlit client.
+# The whole stack, in one file: Redis, the API, Postgres and the Streamlit client.
 #
+#   cp .env.example .env           # fill in a provider key (+ AI_SERVICE_TOKEN if you want auth)
 #   docker compose up --build      # build and start everything
+#   docker compose ps              # what is running, and on which host port
 #   docker compose logs -f api     # follow the API
-#   docker compose down            # stop it
+#   docker compose down            # stop it (named volumes survive)
 #
-# `.:/srv/app` bind-mounts the source into both containers, so edits to Python
-# files apply live: uvicorn reloads the API, Streamlit re-runs the page on save.
-# Changes to pyproject.toml, uv.lock or the Dockerfile need `--build`.
+# THE BOUNDARY (spec 031): `streamlit` is the ONLY service that publishes a host port.
+# The API, Postgres and Redis are reachable only by service name inside the compose
+# network — so `curl http://localhost:8000/health` from the host must FAIL. That is the
+# property the exercise calls the one that matters, and it is why `api` has no `ports:`.
+# Do not add one here. For a local port on the API, use the dev override:
 #
-# Host ports are overridable, defaulting to the usual ones:
-#   API_PORT=8001 STREAMLIT_PORT=8502 docker compose up
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# The strict file is self-contained: `api` and `streamlit` run from the image, with no
+# source bind mount, so `docker run` and a cloud runtime behave the same way. The dev
+# override re-adds the bind mounts, the reload flags and the published API port.
 #
 # One image, one build. `api` owns the `build:` block; `streamlit` consumes the same
-# `estimator:local` tag. Both services used to carry `build: .`, which made Compose
-# run the whole Dockerfile — `uv sync` included — once per service and produce two
-# identical 20.6 GB images. Keep `build:` on one service only: with two `build:`
-# entries sharing one tag, BuildKit exports the same layers twice to the same name,
-# and that build sat at `exporting layers` for 16+ minutes with no CPU or disk
-# progress before it was cancelled. Build-time details live in
+# `estimator:local` tag. Both services used to carry `build: .`, which made Compose run
+# the whole Dockerfile — `uv sync` included — once per service and produce two identical
+# 20.6 GB images. Keep `build:` on one service only. Build-time details live in
 # docs/operations.md, "Build time" (spec 028).
+#
+# Because ONE image serves both services, health probes live HERE, per service, not in
+# the Dockerfile: a Dockerfile `HEALTHCHECK` would run inside the Streamlit container and
+# probe port 8000 there, marking the UI unhealthy (spec 031, gotcha 114).
 
 x-estimator-image: &estimator-image
   image: estimator:local
 
 services:
   redis:
-    # Redis Stack ships RediSearch, which redisvl needs for the semantic cache's
-    # vector queries. Vanilla ``redis:7-alpine`` lacks it, so the semantic cache
-    # would stay a permanent no-op. The dependency probe still degrades to a
-    # no-op when the module (or an OPENAI_API_KEY for embeddings) is absent.
+    # Redis Stack ships RediSearch, which redisvl needs for the semantic cache's vector
+    # queries. Vanilla ``redis:7-alpine`` lacks it, so the semantic cache would stay a
+    # permanent no-op. The dependency probe still degrades to a no-op when the module (or
+    # an OPENAI_API_KEY for embeddings) is absent.
     image: redis/redis-stack:7.4.0-v0
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
-      - "${REDIS_INSIGHT_PORT:-8001}:8001"  # RedisInsight UI
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    restart: unless-stopped
 
   api:
     <<: *estimator-image
     build:
       context: .
-    # Apply pending migrations, then serve. The bind mount makes alembic/ and
-    # alembic.ini available; a standalone image copies them explicitly.
-    command: >
-      sh -c "alembic upgrade head &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app"
+    # Migrations run in the ENTRYPOINT (docker-entrypoint.sh), not here, so a plain
+    # `docker run` also arrives at a migrated schema. `RUN_MIGRATIONS=false` skips them.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     environment:
       REDIS_URL: redis://redis:6379
       # Compose uses Postgres; the host default is a SQLite file (see .env.example).
       DATABASE_URL: postgresql+psycopg://estimator:estimator@postgres:5432/estimator
-      # Windows bind mounts do not emit inotify events, so poll for changes.
-      WATCHFILES_FORCE_POLLING: "true"
-      # Cross-encoder weights (~120 MB) live in a named volume so a container
-      # recreate does not force a re-download of the reranker model.
+      # Cross-encoder weights (~120 MB) live in a named volume so a container recreate
+      # does not force a re-download of the reranker model.
       HF_HOME: /root/.cache/huggingface
     env_file:
       - .env
     volumes:
-      - .:/srv/app
       - hf_cache:/root/.cache/huggingface
-    ports:
-      - "${API_PORT:-8000}:8000"
+    # NO `ports:` — the API is internal. See the header.
+    healthcheck:
+      # curl is not in the slim image; the stdlib does the same job.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    restart: unless-stopped
 
-  # Postgres for the ingestion persistence layer (jobs + pseudonym mappings).
-  # pgvector ships in the image so the retrieval phase does not need a new
-  # service; the extension is NOT enabled yet. Host port 5433 avoids colliding
-  # with any local Postgres on 5432.
+  # Postgres backs both persistence layers: ingestion (jobs + pseudonym mappings) and the
+  # pgvector store (documents + chunks), plus the LangGraph checkpointer tables.
   postgres:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: estimator
       POSTGRES_PASSWORD: estimator
       POSTGRES_DB: estimator
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -96,19 +106,49 @@ services:
     command: streamlit run streamlit_app_loader.py
     environment:
       ESTIMATOR_API_BASE_URL: http://api:8000
-      # Set through the environment rather than CLI flags: Streamlit's config
-      # precedence reads these, so `streamlit config show` can confirm them.
+      # Set through the environment rather than CLI flags: Streamlit's config precedence
+      # reads these, so `streamlit config show` can confirm them.
       STREAMLIT_SERVER_ADDRESS: 0.0.0.0
       STREAMLIT_SERVER_PORT: "8501"
-      STREAMLIT_SERVER_RUN_ON_SAVE: "true"
-      # Windows bind mounts do not emit inotify events, so poll for changes.
-      STREAMLIT_SERVER_FILE_WATCHER_TYPE: poll
+      STREAMLIT_SERVER_HEADLESS: "true"
+      # The UI is a pure HTTP client: it has no database and must not migrate. Both
+      # services run the SAME image, so both inherit the ENTRYPOINT; without this the
+      # Streamlit container runs `alembic upgrade head` against the SQLite default at
+      # /srv/app/var/estimator.db, which the image does not contain (`var/` is in
+      # .dockerignore). That crash-looped the UI with "unable to open database file"
+      # while `api` looked perfectly healthy. Found by a real `docker compose up`.
+      RUN_MIGRATIONS: "false"
+    # env_file so the SERVICE TOKEN reaches the UI, not just the API. Without a bind mount
+    # the loader's load_dotenv() has no .env to find, and the tabs would 401 the moment a
+    # token is configured (spec 031, §3.11).
+    env_file:
+      - .env
     volumes:
-      - .:/srv/app
+      # The tabs write run bundles under exercises/*/runs/, resolved from each module's own
+      # directory (/srv/app). Only exercises/ needs to be writable; the code is in the image.
+      - ./exercises:/srv/app/exercises
     ports:
       - "${STREAMLIT_PORT:-8501}:8501"
+    healthcheck:
+      # Streamlit 1.64 ships its own probe; no endpoint of ours needed.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
     depends_on:
-      - api
+      api:
+        # service_healthy, not the short form: the short form only waits for the container
+        # to START, so the UI would come up before uvicorn answers and every first request
+        # would fail.
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:

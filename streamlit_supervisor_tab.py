@@ -17,6 +17,8 @@ from os import getenv
 from pathlib import Path
 from typing import Any, Callable
 
+from app.http_auth import service_auth_headers
+
 API_BASE_URL = getenv("ESTIMATOR_API_BASE_URL", "http://localhost:8000").rstrip("/")
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -207,15 +209,19 @@ def initial_transcript(session_value: str | None = None) -> str:
 
 def _request(method: str, url: str, payload: dict[str, Any] | None, *, client: Any = None):
     if client is not None:
-        response = client.get(url) if method == "GET" else client.post(url, json=payload)
+        response = (
+            client.get(url, headers=service_auth_headers())
+            if method == "GET"
+            else client.post(url, json=payload, headers=service_auth_headers())
+        )
         response.raise_for_status()
         return response.json()
     import httpx
 
     if method == "GET":
-        response = httpx.get(url, timeout=900.0)
+        response = httpx.get(url, timeout=900.0, headers=service_auth_headers())
     else:
-        response = httpx.post(url, json=payload, timeout=900.0)
+        response = httpx.post(url, json=payload, timeout=900.0, headers=service_auth_headers())
     response.raise_for_status()
     return response.json()
 

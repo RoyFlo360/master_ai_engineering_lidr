@@ -579,3 +579,33 @@ not in `Settings`, which stays the default.
 - **Supervisor routing model** (`app/domain/graph/schemas.py`, Session 14) —
   `SupervisorTarget` (a five-value `Literal`) and `SupervisorDecision` (`next_agent`,
   `reason`, `confidence`), the constrained schema the router is asked for.
+
+## Session 15 shapes (spec 031)
+
+The container boundary adds no stored data — no table, no migration. What it adds is one
+setting, two probe bodies, and the Track 0 state fields the supervisor already declared.
+
+- **`AI_SERVICE_TOKEN`** (`app/config.py`) — `str | None = None`. A **blank** value disables
+  the `X-Service-Token` middleware; the Streamlit clients read the SAME env key through
+  `getenv` in `app/http_auth.service_auth_headers()` (gotcha 7: they are not `Settings`
+  consumers). `Settings` has `extra="forbid"`, so the key cannot enter `.env` until this
+  field exists.
+- **`GET /health`** — `{status, version, environment}`; touches no dependency.
+- **`GET /health/ready`** — `{status: "ready"|"not_ready", checks: {vector_db: {ok, detail},
+  redis: {ok, detail}}}`; **503** when either is down. `PROBE_TIMEOUT_SECONDS = 2.0` per
+  dependency. Neither probe calls the LLM; both are exempt from the token.
+- **Supervisor state, Track 0 additions** (`app/domain/graph/supervisor/state.py`) — plain
+  last-write-wins fields, no reducer: `proposals: list[dict] | None`,
+  `divergence: dict | None`, `synthesis: dict | None`, `persist_requested: bool | None`,
+  `saved: dict | None`. `persist_requested` is the FOURTH gate trigger.
+- **Competition models** (`app/domain/graph/schemas.py`) — `EstimateProposal` (`stance:
+  conservative|aggressive`, `total_hours` ≥ 0, `assumptions`, `risks`, `reasoning`) and
+  `SynthesizedEstimate` (`low`, `high`, `assumptions`, `open_questions`, `confidence`,
+  `reasoning`) with a `model_validator` that REFUSES `low > high` — a range, never an
+  average.
+- **Sandbox models** (`app/domain/graph/supervisor/sandbox.py`) — `ToolRisk`
+  (read|write|irreversible), `ActionRequest` (`agent`, `tool`, `args`, `estimation_id`,
+  `step`), `GuardDecision` (`allowed`, `requires_human_approval`, `reason`, `risk`,
+  `redacted_args`). Three settings widen `Settings`: `SUPERVISOR_COMPETITION_ENABLED`,
+  `SUPERVISOR_DIVERGENCE_PENALTY` (0..1), `SUPERVISOR_PERSISTENCE_ENABLED` — all off by
+  default so the spec-030 graph is unchanged.

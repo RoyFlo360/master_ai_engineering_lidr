@@ -44,6 +44,8 @@ from typing import Any
 
 import streamlit as st
 
+from app.http_auth import service_auth_headers
+
 #: Base URL of the estimator API. Resolved at import because the loader already
 #: loads ``.env``; no ``st.*`` call happens here.
 API_BASE_URL = getenv("ESTIMATOR_API_BASE_URL", "http://localhost:8000").rstrip("/")
@@ -65,7 +67,9 @@ def get_runtime_config(*, base_url: str | None = None, client: Any = None) -> di
     import httpx
 
     url = f"{(base_url or API_BASE_URL).rstrip('/')}{CONFIG_PATH}"
-    response = (client or httpx).get(url, timeout=DEFAULT_TIMEOUT)
+    response = (client or httpx).get(
+        url, timeout=DEFAULT_TIMEOUT, headers=service_auth_headers()
+    )
     response.raise_for_status()
     return response.json()
 
@@ -75,7 +79,9 @@ def put_runtime_config(changes: dict, *, base_url: str | None = None, client: An
     import httpx
 
     url = f"{(base_url or API_BASE_URL).rstrip('/')}{CONFIG_PATH}"
-    response = (client or httpx).put(url, json=changes, timeout=DEFAULT_TIMEOUT)
+    response = (client or httpx).put(
+        url, json=changes, timeout=DEFAULT_TIMEOUT, headers=service_auth_headers()
+    )
     response.raise_for_status()
     return response.json()
 
@@ -186,13 +192,13 @@ def post_estimate(
     """
     url = estimate_url(base_url)
     if client is not None:
-        response = client.post(url, json=payload, timeout=timeout)
+        response = client.post(url, json=payload, timeout=timeout, headers=service_auth_headers())
     else:
         # Imported here so a caller that injects a client never pays for httpx, and
         # so the module's import surface stays stdlib plus streamlit.
         import httpx
 
-        response = httpx.post(url, json=payload, timeout=timeout)
+        response = httpx.post(url, json=payload, timeout=timeout, headers=service_auth_headers())
     response.raise_for_status()
     return response.json()
 

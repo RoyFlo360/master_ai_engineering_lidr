@@ -1,0 +1,144 @@
+# Continuous Integration (spec 031, Track B2) — lint, tests and the route contract.
+#
+# Design rules, in the order they matter:
+#
+#   1. CI NEVER CALLS THE MODEL. Every test doubles the LLM. A pipeline that hits a real
+#      provider is slow, non-deterministic and rate-limited, so it fails for reasons that
+#      have nothing to do with the commit. Evaluating model QUALITY is a separate job with
+#      a separate cadence.
+#   2. NO SECRETS IN THE REPO OR IN THE LOGS. The only key here is a syntactically valid
+#      dummy. Real credentials are injected at deploy time.
+#   3. ONLY REBUILD WHAT CHANGED. `changes` computes path filters once; the other jobs are
+#      conditional on it.
+#   4. NO REGISTRY, NO DEPLOY. Session 15 stops at a green build; EC2 and GHCR are out of
+#      scope (see session_15_plan.md, Q5/Q6).
+
+name: CI
+
+on:
+  push:
+    branches: [main, "session-*"]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to the same branch cancels the previous run: the old answer is obsolete.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # --------------------------------------------------------------------------- #
+  # Stage 0 — what changed?                                                     #
+  # --------------------------------------------------------------------------- #
+  changes:
+    name: Detect changed trees
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      deployment: ${{ steps.filter.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            app:
+              - 'app/**'
+              - 'tests/**'
+              - 'scripts/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.github/workflows/ci.yml'
+            deployment:
+              - 'Dockerfile'
+              - 'docker-compose*.yml'
+              - 'docker-entrypoint.sh'
+              - '.dockerignore'
+              - 'docs/contract/**'
+
+  # --------------------------------------------------------------------------- #
+  # Stage 1 — lint + the whole suite                                            #
+  # --------------------------------------------------------------------------- #
+  lint-test:
+    name: Lint & tests
+    needs: changes
+    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.deployment == 'true'
+    runs-on: ubuntu-latest
+
+    # The suite is hermetic (no Redis, no LLM), but a few lifecycle tests enter the
+    # FastAPI lifespan, which opens the LangGraph checkpointer pool. Without a real
+    # Postgres those modules block on the pool timeout before the error is swallowed —
+    # the tests still pass, they just take minutes. A throwaway service container is
+    # cheaper than the wait.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: estimator
+          POSTGRES_PASSWORD: estimator
+          POSTGRES_DB: estimator
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U estimator"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # A syntactically valid DUMMY, never a real key. `Settings` refuses to build without
+      # a provider key; nothing here ever reaches the network.
+      DEEPSEEK_API_KEY: ci-dummy-key-not-used
+      # Point the checkpointer at the throwaway database. A SQLite URL would make the
+      # lifespan fall back to MemorySaver, which also works but exercises less.
+      DATABASE_URL: postgresql+psycopg://estimator:estimator@localhost:5433/estimator
+      # Left unset ON PURPOSE: a blank AI_SERVICE_TOKEN disables the middleware, which is
+      # what lets the suite run unauthenticated. tests/conftest.py also pins it.
+      APP_ENV: development
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.14
+
+      - name: Sync dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test
+        run: uv run pytest -q
+
+  # --------------------------------------------------------------------------- #
+  # Stage 2 — the cross-layer contract                                          #
+  # --------------------------------------------------------------------------- #
+  contract:
+    name: Route contract
+    needs: [changes, lint-test]
+    if: always() && needs.lint-test.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      DEEPSEEK_API_KEY: ci-dummy-key-not-used
+      APP_ENV: development
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.14
+      - run: uv sync --frozen --all-groups
+      - name: Every route the clients call exists in the OpenAPI schema
+        run: uv run python scripts/check_contract.py

@@ -18,10 +18,10 @@ cache stays a no-op. The API does not depend on Redis to answer.
 browser
    |
    v
-streamlit  :8501   streamlit_app_loader.py (typed + conversational + grounded RAG + agent + graph + live graph tabs)
-   |  HTTP, ESTIMATOR_API_BASE_URL=http://api:8000
+streamlit  :8501   streamlit_app_loader.py (seven tabs)   <-- the ONLY published port
+   |  HTTP, ESTIMATOR_API_BASE_URL=http://api:8000  + X-Service-Token
    v
-api  :8000         uvicorn app.main:app --reload --reload-dir app
+api  (no host port)  uvicorn app.main:app
    |        |
    |        +--> LiteLLM Router / OpenAI SDK
    |             primary:   deepseek/deepseek-flash
@@ -30,17 +30,23 @@ api  :8000         uvicorn app.main:app --reload --reload-dir app
    |
    v
 redis  :6379       redis/redis-stack:7.4.0-v0 (RediSearch; RedisInsight on :8001)
+
+All four services live on one compose network. Only `streamlit` publishes a host port
+(spec 031); the API is reached by service name from inside it, and `curl
+http://localhost:8000/health` from the host fails on purpose.
 ```
 
 Both services build from **one** image — `estimator:local`, declared once in the
 `x-estimator-image` anchor — (`python:3.14-slim`, dependencies installed with
 `uv sync --frozen --no-install-project` under a BuildKit cache mount for
-`/root/.cache/uv`) and bind-mount the repository at `/srv/app`. The image copies
-`app/`, the two older Streamlit clients and `.streamlit/`; `streamlit_app_loader.py`
-reaches the container through the bind mount, so a standalone image without that
-mount would not have the compose client. Changes to `pyproject.toml`, `uv.lock` or
-`Dockerfile` need a rebuild; Python edits apply live. Spec 028 covers why the image
-is shared and where the uv cache lives.
+`/root/.cache/uv`). The image is **self-contained**: it copies `app/`, all eight
+`streamlit_*.py` modules, `scripts/`, `data/`, `alembic/` and `alembic.ini`, and runs
+`docker-entrypoint.sh` (migrations, then `exec "$@"`). The strict compose adds no source
+bind mount — only `exercises/`, because the tabs write run bundles there. The dev override
+(`docker-compose.dev.yml`) re-adds the bind mounts, the reload flags and the API/database
+ports. Changes to `pyproject.toml`, `uv.lock` or `Dockerfile` need a rebuild. Spec 028
+covers why the image is shared and where the uv cache lives; spec 031 covers the boundary,
+the entrypoint and the probes.
 
 A Postgres container (`pgvector/pgvector:pg16`, host port 5433) backs both
 persistence layers. It holds four application tables: `pseudonym_mappings` and
@@ -83,8 +89,9 @@ the only switch between the two; the SQL is portable.
 | `GET/PUT /api/v1/config/retrieval` | `app/routers/runtime_config_router.py` | `app/runtime_config.py` (Redis hash, `Settings` fallback) | router-local | — (S12) |
 | `POST /api/v1/ingestion/runs`, `GET /api/v1/ingestion/jobs/{id}` | `app/routers/ingestion.py` | `app/ingestion/orchestrator.py` + repositories | `app/schemas/ingestion.py` | catalog, loader, registry, job session factory |
 
-Forty paths appear in the OpenAPI document (forty-one operations: the
-config route answers `GET` and `PUT`, and the two newer graphs add their verbs). `/docs` and
+Forty-one paths appear in the OpenAPI document (forty-two operations: the
+config route answers `GET` and `PUT`, the two newer graphs add their verbs, and
+`/health/ready` is the Session-15 addition). `/docs` and
 `/redoc` are FastAPI's own pages, served because `app/main.py` passes `docs_url` and
 `redoc_url` explicitly.
 

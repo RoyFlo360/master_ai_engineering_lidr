@@ -6,6 +6,7 @@ from httpx import stream, Timeout, HTTPError
 import streamlit as st
 
 from app.config import DEFAULT_FALLBACK_MODEL
+from app.http_auth import service_auth_headers
 
 API_BASE_URL = getenv("ESTIMATOR_API_BASE_URL", "http://localhost:8000")
 STREAM_ENDPOINT = f"{API_BASE_URL.rstrip('/')}/api/v1/estimate/stream"
@@ -35,7 +36,7 @@ def stream_estimation(transcription: str) -> Iterator[dict]:
         STREAM_ENDPOINT,
         json=payload,
         timeout=Timeout(120.0, connect=10.0),
-        headers={"Accept": "text/event-stream"},
+        headers={**{"Accept": "text/event-stream"}, **service_auth_headers()},
     ) as response:
         response.raise_for_status()
         current_event = "token"

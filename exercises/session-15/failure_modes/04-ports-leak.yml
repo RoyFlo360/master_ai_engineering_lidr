@@ -1,0 +1,26 @@
+# Failure mode #4 (BROKEN) — the API publishes its port, so the boundary is fiction.
+#
+# The defect: `ports: ["8000:8000"]` on the API publishes it to the host. Anyone on the
+# machine (or the network, depending on the firewall) can reach it directly, skipping the
+# UI and any client-side control. The security boundary the session is about does not exist.
+#
+# The fix: publish NOTHING on the API. Only the UI is reachable from outside; the API is
+# called by service name inside the compose network.
+
+services:
+  api:
+    image: estimator:local
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      # BROKEN: the API is now reachable at localhost:8000 from the host.
+      - "8000:8000"
+
+  streamlit:
+    image: estimator:local
+    command: streamlit run streamlit_app_loader.py
+    environment:
+      ESTIMATOR_API_BASE_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api

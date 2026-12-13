@@ -235,6 +235,34 @@ class Settings(BaseSettings):
     # logged in full, so a call's identity is provable without dumping a transcript.
     SUPERVISOR_AUDIT_ARGS_PREVIEW_CHARS: int = Field(default=200, ge=16, le=2000)
 
+    # --- Session 15 (Track 0): the S14-live variants -------------------------- #
+    # Competition pattern: when true, the estimate step runs a conservative-vs-aggressive
+    # competition + a synthesizer instead of a single consolidation. Off by default so
+    # the spec-030 reference graph, its router and its tests are byte-for-byte unchanged;
+    # the live demo flips it on (build flag / --compete).
+    SUPERVISOR_COMPETITION_ENABLED: bool = False
+    # How hard the divergence between the two estimators pulls the deterministic
+    # confidence down. A wide spread is structural uncertainty the grounding cannot see,
+    # so it must be able to trip the HITL gate on its own. Scaled 0..1 by the divergence
+    # ratio: penalty = SUPERVISOR_DIVERGENCE_PENALTY * ratio.
+    SUPERVISOR_DIVERGENCE_PENALTY: float = Field(default=0.4, ge=0.0, le=1.0)
+    # Sandboxing: when true, an irreversible write (save_estimate) is queued after
+    # validation, which forces the human gate to pause (the pause authorizes the write)
+    # and appends a persistence_agent that executes the write under guard_action. Off by
+    # default so the spec-030 flow ends at the gate.
+    SUPERVISOR_PERSISTENCE_ENABLED: bool = False
+
+    # --- Session 15 (Track A): the service boundary ---------------------------- #
+    # Shared secret for service-to-service calls (Streamlit clients -> API), carried in
+    # the ``X-Service-Token`` header and checked by ``app/middleware/service_token.py`` on
+    # every route except the health probes and the docs.
+    #
+    # Empty/None deliberately DISABLES the check, unlike a typical "secure by default"
+    # layer. Rationale: this knob sits in front of the whole app, so defaulting it to "on"
+    # would break every test and every local `uv run uvicorn` the moment it shipped.
+    # Deployments and the manual Docker run set it; the test suite leaves it blank.
+    AI_SERVICE_TOKEN: str | None = None
+
     # Session 7 (extension) — data ingestion: catalog, cleaning, PII, persistence.
     # Paths are resolved from the project root, never from the process working
     # directory: the container runs from /srv/app and a host run may not.

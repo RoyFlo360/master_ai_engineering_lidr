@@ -34,6 +34,10 @@ var/
 .idea/
 .vscode/
 
+# Run bundles the Streamlit tabs and the CLI runners write under each kit. They are
+# per-run output (timestamps in the names), never source (spec 031, A0).
+exercises/*/runs/
+
 .codewhale/
 .agents/
 /docs/instrucctions-missing/

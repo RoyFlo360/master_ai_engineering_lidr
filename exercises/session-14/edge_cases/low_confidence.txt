@@ -1,0 +1,18 @@
+Discovery meeting — "PROJECT NIEBLA"
+Client: leadership of an agricultural cooperative
+Consultant: estimation team
+
+[00:00] Client: We want "some software" to run the cooperative. We do not really know
+what yet. They told us AI does all of it now, so maybe that is enough.
+
+[00:40] Consultant: Which processes would you like to cover?
+[00:48] Client: Well... members, invoices, maybe irrigation, not sure. It depends on what
+we see. It will change for sure. And the budget is not fixed either.
+
+[01:30] Consultant: Do you have existing systems to build on?
+[01:35] Client: Spreadsheets, mostly. And an old application nobody knows how it works or
+who built it. We have no documentation for anything.
+
+[02:10] Consultant: Priorities for a first phase?
+[02:15] Client: All equally important, honestly. We want all of it, but flexible, and
+changeable at any moment. Give us an indicative figure and we will refine it.

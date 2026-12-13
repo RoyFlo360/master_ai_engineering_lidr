@@ -8,6 +8,7 @@ from app.config import get_settings
 from app.embedding_pipeline.router import router as embeddings_router
 from app.generation.agentic.router import router as agent_router
 from app.generation.rag.estimate_router import router as estimate_router_rag
+from app.middleware.service_token import service_token_middleware
 from app.routers.corpus_index import router as corpus_index_router
 from app.routers.estimate_graph import router as estimate_graph_router
 from app.routers.estimate_graph_live import router as estimate_graph_live_router
@@ -15,6 +16,7 @@ from app.routers.estimate_supervisor import router as estimate_supervisor_router
 from app.routers.runtime_config_router import router as runtime_config_router
 from app.generation.rag.retrieval.router import router as retrieval_router
 from app.ingestion.startup import validate_catalog_at_startup
+from app.health import router as health_router
 from app.routers import estimations, ingestion, sessions
 
 
@@ -104,8 +106,16 @@ async def lifespan(app: FastAPI):
     try:
         from app.domain.graph.supervisor.build import build_supervisor_graph
 
-        app.state.supervisor_graph = build_supervisor_graph(checkpointer)
-        log.info("supervisor_graph_ready")
+        app.state.supervisor_graph = build_supervisor_graph(
+            checkpointer,
+            competitive=settings.SUPERVISOR_COMPETITION_ENABLED,
+            sandboxed=settings.SUPERVISOR_PERSISTENCE_ENABLED,
+        )
+        log.info(
+            "supervisor_graph_ready",
+            competitive=settings.SUPERVISOR_COMPETITION_ENABLED,
+            sandboxed=settings.SUPERVISOR_PERSISTENCE_ENABLED,
+        )
     except Exception as exc:  # noqa: BLE001
         log.error("supervisor_graph_init_failed", error=str(exc)[:200])
 
@@ -132,6 +142,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Session 15 (Track A): the shared-secret guard over every route. Registered AFTER CORS
+# because Starlette runs middleware in REVERSE registration order — so the token check
+# runs after CORS (preflight is exempt inside the middleware anyway) and before any
+# router. A blank AI_SERVICE_TOKEN disables it; see app/middleware/service_token.py.
+app.middleware("http")(service_token_middleware)
+
 app.include_router(estimations.router)
 app.include_router(sessions.router)
 app.include_router(embeddings_router)
@@ -146,14 +162,7 @@ app.include_router(estimate_graph_router)
 app.include_router(estimate_graph_live_router)
 # Session 14 — the supervisor multi-agent flow at /v1/estimate/supervisor (additive).
 app.include_router(estimate_supervisor_router)
-
-
-@app.get("/health")
-async def health_check() -> dict:
-    """Return service health status."""
-    settings = get_settings()
-    return {
-        "status": "healthy",
-        "version": "1.0.0",
-        "environment": settings.APP_ENV,
-    }
+# Session 15 — the liveness and readiness probes. Declared in their own module because
+# `/health/ready` actually touches dependencies; `/health` shares the router so the two
+# probes sit beside each other and the exemption list has one source of truth.
+app.include_router(health_router)

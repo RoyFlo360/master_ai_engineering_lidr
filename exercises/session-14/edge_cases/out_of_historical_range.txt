@@ -1,0 +1,19 @@
+Discovery — "WAREHOUSE MIGRATION" (scope far beyond our historical range)
+Client: a regional logistics operator
+Consultant: estimation team
+
+[00:00] Client: We want to move from our 1998 warehouse system to something modern.
+It runs on a database nobody has touched since 2009 and there is one person who
+understands it.
+
+[00:45] Consultant: How many sites and users?
+[01:00] Client: 42 warehouses across three countries, about 1,800 pickers, and 300
+back-office staff. Plus the integration with the customs system for two of the countries.
+
+[01:40] Consultant: What is in scope for a first release?
+[01:55] Client: Everything. Inbound, outbound, cycle counting, customs, reporting, the
+handheld scanners, the labelling printers and the night-shift rota. We cannot go live
+with less.
+
+[02:30] Consultant: And the timeline?
+[02:35] Client: We would like it before the peak season, which starts in ten weeks.

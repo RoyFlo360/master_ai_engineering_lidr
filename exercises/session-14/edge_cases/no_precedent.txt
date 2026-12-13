@@ -1,0 +1,18 @@
+Kick-off — "GREENHOUSE TELEMETRY" (no precedent in our corpus)
+Client: a small vertical-farming startup
+Consultant: estimation team
+
+[00:00] Client: We need a real-time telemetry platform for 4,000 greenhouse sensor
+nodes. Each node reports temperature, humidity, CO2 and soil moisture every 5 seconds.
+
+[00:50] Consultant: Do you have any prior systems we can look at?
+[01:00] Client: Nothing like this. We have never built telemetry before. The hardware
+team is writing the firmware, but the ingest and the dashboard are all new to us.
+
+[01:45] Consultant: What volume are we talking about?
+[01:50] Client: 4,000 nodes x 12 readings a minute. You do the math. We need 90 days of
+hot storage and five years of cold.
+
+[02:30] Consultant: Any compliance requirements?
+[02:40] Client: Not really, but we want an audit trail and per-farm data isolation from
+day one. And it has to work offline on the farm gateways.

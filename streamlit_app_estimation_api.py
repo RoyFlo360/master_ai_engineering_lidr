@@ -3,6 +3,8 @@ from os import getenv
 from httpx import Timeout, HTTPError, post
 import streamlit as st
 
+from app.http_auth import service_auth_headers
+
 API_BASE_URL = getenv("ESTIMATOR_API_BASE_URL", "http://localhost:8000")
 ESTIMATION_ENDPOINT = f"{API_BASE_URL.rstrip('/')}/api/v1/estimate"
 
@@ -22,7 +24,10 @@ def get_estimation(transcription: str) -> dict:
     """POST the transcription and return the API's JSON body."""
     payload = {"transcription": transcription}
     api_response = post(
-        ESTIMATION_ENDPOINT, json=payload, timeout=Timeout(120.0, connect=10.0)
+        ESTIMATION_ENDPOINT,
+        json=payload,
+        timeout=Timeout(120.0, connect=10.0),
+        headers=service_auth_headers(),
     )
     api_response.raise_for_status()
     return api_response.json()

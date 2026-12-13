@@ -1,0 +1,22 @@
+# Failure mode #2 (BROKEN) — the client starts before the API is ready.
+#
+# The defect: the SHORT `depends_on` form only waits for the container to START. Docker
+# reports "started" the instant the process is spawned, long before uvicorn binds the port
+# and answers. The first request then races the API and fails with a connection error — the
+# classic "works on the second try" bug.
+#
+# The fix is `condition: service_healthy`, which waits for the healthcheck to pass.
+services:
+  api:
+    image: estimator:local
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    # A healthcheck exists, but nothing waits on it here...
+
+  streamlit:
+    image: estimator:local
+    command: streamlit run streamlit_app_loader.py
+    environment:
+      ESTIMATOR_API_BASE_URL: http://api:8000
+    depends_on:
+      # BROKEN: short form — waits for START, not for READY.
+      - api

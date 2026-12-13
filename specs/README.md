@@ -121,6 +121,8 @@ Statuses: `Draft` · `Accepted` · `Implemented` · `Superseded by NNN`.
   — Implemented · a keyed `merge_task_hours` reducer, a per-task `Send` fan-out, two `interrupt()` gates, the agent package, and a second compiled graph (`build_live_graph`) that leaves `POST /v1/estimate/graph` untouched
 - [030 — Session 14 supervisor: model-owned routing, least privilege, human-in-the-loop](030-session-14-supervisor.md)
   — Implemented · a hand-built `StateGraph` + `Command` router with three deterministic brakes, `AGENT_PRIVILEGES` + `guarded_dispatch`, a confidence-triggered `interrupt()` gate with typed approve/adjust/reject, and a third compiled graph at `/v1/estimate/supervisor`
+- [031 — Session 15: the container boundary, the service token, and the S14-live variants](031-session-15-deployment.md)
+  — Implemented · a strict root compose (only the UI publishes), a dev override, self-contained images + an entrypoint, a blank-disabled `X-Service-Token` middleware, a readiness probe, CI + a route contract, and the S14-live competition/sandbox variants off by default
 
 ## How these were written
 

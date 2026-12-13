@@ -11,6 +11,9 @@ The three trigger conditions are the ones the exercise names:
 2. the estimate falls outside the range its historical references imply,
 3. the components have essentially no precedent in the budget corpus.
 
+A fourth is added by the sandbox (Track 0): an irreversible write is queued, so the same
+pause that reviews the estimate also authorises the no-undo save.
+
 The split of responsibility is deliberate: ``coherence_validator`` writes FACTS
 (``confidence``, ``out_of_range``, ``grounded_components``); this module owns the VERDICT.
 That is what lets the threshold move via configuration — or a second trigger be added —
@@ -61,6 +64,13 @@ def review_reasons(state: SupervisorState, settings: Settings | None = None) -> 
     if total and (grounded / total) < settings.SUPERVISOR_MIN_GROUNDED_RATIO:
         reasons.append(
             f"only {grounded}/{total} components have any precedent in the historical budgets"
+        )
+
+    # Trigger 4 (S14 live sandboxing): an irreversible write is queued. Routing it here is
+    # deliberate — the same pause that reviews the estimate authorises the no-undo save.
+    if state.get("persist_requested"):
+        reasons.append(
+            "an irreversible save_estimate is queued; the human pause authorises the write"
         )
 
     return reasons

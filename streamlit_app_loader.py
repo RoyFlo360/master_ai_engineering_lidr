@@ -39,6 +39,7 @@ from httpx import HTTPError, HTTPStatusError, Timeout, get, post
 
 from app.attachments.upload import multipart_attachment_fields
 from app.config import DEFAULT_FALLBACK_MODEL
+from app.http_auth import service_auth_headers
 from app.schemas.new_estimation_schema import DetailLevel, OutputFormat, ProjectType
 
 load_dotenv()
@@ -81,7 +82,7 @@ def fetch_totals() -> dict | None:
     be wiped by a browser refresh, which is exactly what this is for.
     """
     try:
-        response = get(USAGE_ENDPOINT, timeout=SHORT_TIMEOUT)
+        response = get(USAGE_ENDPOINT, timeout=SHORT_TIMEOUT, headers=service_auth_headers())
         response.raise_for_status()
         return response.json()
     except HTTPError:
@@ -93,14 +94,18 @@ def fetch_totals() -> dict | None:
 
 def create_session() -> str:
     """Create a session and return its id."""
-    response = post(SESSIONS_ENDPOINT, timeout=SHORT_TIMEOUT)
+    response = post(SESSIONS_ENDPOINT, timeout=SHORT_TIMEOUT, headers=service_auth_headers())
     response.raise_for_status()
     return response.json()["session_id"]
 
 
 def fetch_session(session_id: str) -> dict:
     """Fetch a session's metadata and history length."""
-    response = get(f"{SESSIONS_ENDPOINT}/{session_id}", timeout=SHORT_TIMEOUT)
+    response = get(
+        f"{SESSIONS_ENDPOINT}/{session_id}",
+        timeout=SHORT_TIMEOUT,
+        headers=service_auth_headers(),
+    )
     response.raise_for_status()
     return response.json()
 
@@ -118,6 +123,7 @@ def send_session_turn(session_id: str, transcript: str, files) -> dict:
         data=form,
         files=multipart_attachment_fields(files) or None,
         timeout=REQUEST_TIMEOUT,
+        headers=service_auth_headers(),
     )
     response.raise_for_status()
     return response.json()
@@ -219,7 +225,12 @@ with typed_tab:
             }
             with st.spinner("Calling the estimator service…"):
                 try:
-                    response = post(ESTIMATE_ENDPOINT, json=payload, timeout=REQUEST_TIMEOUT)
+                    response = post(
+                        ESTIMATE_ENDPOINT,
+                        json=payload,
+                        timeout=REQUEST_TIMEOUT,
+                        headers=service_auth_headers(),
+                    )
                     response.raise_for_status()
                     body = response.json()
                 except HTTPStatusError as exc:

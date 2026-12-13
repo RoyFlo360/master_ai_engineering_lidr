@@ -63,45 +63,41 @@ reads that path, not a `config.toml` at the repository root.
 
 ## Running the whole stack with Docker
 
-`docker-compose.yml` builds one image and runs Redis, the API and the Streamlit client
-(`streamlit_app_loader.py`, the seven-tab client):
+`docker-compose.yml` builds one image and runs Redis, Postgres, the API and the Streamlit
+client (`streamlit_app_loader.py`, the seven-tab client):
 
 ```shell
 docker compose up --build      # build and start in the foreground (Ctrl-C stops it)
 docker compose up -d           # same, detached
 docker compose ps              # what is running, and on which host port
-docker compose logs -f api     # follow one service: redis | api | streamlit
+docker compose logs -f api     # follow one service: redis | api | postgres | streamlit
 docker compose restart api     # restart a single service
 docker compose exec redis redis-cli ping   # PONG
 docker compose exec api pytest -q          # run the suite inside the api container
 docker compose down            # stop and remove the containers
 docker compose build           # rebuild after changing pyproject.toml, uv.lock or the Dockerfile
-docker compose up -d redis     # just Redis on localhost:6379, for local (non-Docker) dev
 ```
 
-- API on <http://localhost:8000>, Streamlit on <http://localhost:8501>, Redis on `localhost:6379`.
-- Ports already in use? Override them — the services still talk to each other on their
-  own port inside the compose network, so the client needs no changes:
+- **Only the UI gets a host port.** Streamlit is on <http://localhost:8501>; the API,
+  Postgres and Redis are reachable only by service name inside the compose network, so
+  `curl http://localhost:8000/health` from the host **fails on purpose**. That is the
+  boundary spec 031 establishes, and it is checked by `scripts/smoke_test.py`.
+- For a local API port (direct `curl`, `/docs`), use the dev override, which also restores
+  the source bind mounts, hot reload and the database ports:
 
   ```shell
-  # bash / Git Bash / WSL
-  API_PORT=8001 STREAMLIT_PORT=8502 docker compose up
+  docker compose -f docker-compose.yml -f docker-compose.dev.yml up
   ```
 
-  ```powershell
-  # PowerShell
-  $env:API_PORT='8001'; $env:STREAMLIT_PORT='8502'; docker compose up
-  ```
-
-- `.env` is required — the API reads its keys from it via `env_file`. It is listed in
-  `.dockerignore` and never copied into the image.
-- **Live reload**: the repository is bind-mounted at `/srv/app`, so Python edits apply
-  without rebuilding. uvicorn reloads on changes under `app/`, and Streamlit re-runs the
-  page on save. Changes to `pyproject.toml`, `uv.lock` or the `Dockerfile` need
-  `docker compose up --build`.
-- Both containers poll for file changes (`WATCHFILES_FORCE_POLLING` for uvicorn,
-  `STREAMLIT_SERVER_FILE_WATCHER_TYPE=poll` for Streamlit), because Windows bind mounts
-  do not emit inotify events.
+  Override the ports with `STREAMLIT_PORT`, `API_PORT`, `POSTGRES_PORT`, `REDIS_PORT`.
+- `.env` is required — both services read it via `env_file`. It is listed in
+  `.dockerignore` and never copied into the image. Set `AI_SERVICE_TOKEN` there to turn on
+  the service-token guard; leave it blank to leave the guard off (local development).
+- **Migrations** run from `docker-entrypoint.sh` before the server starts, so a plain
+  `docker run` also arrives at a migrated schema. `RUN_MIGRATIONS=false` skips them.
+- The image is self-contained: `app/`, every `streamlit_*.py`, `scripts/`, `data/`,
+  `alembic/` and `alembic.ini` are `COPY`ed in. The strict compose adds no source bind
+  mount; only `exercises/` is mounted, because the tabs write run bundles there.
 - **Build time**: `api` and `streamlit` share one `estimator:local` image, so the
   Dockerfile is built once, and the ~6.4 GB uv wheel cache lives in a BuildKit cache
   mount instead of inside the image — a lockfile change reuses the downloaded wheels
@@ -109,6 +105,9 @@ docker compose up -d redis     # just Redis on localhost:6379, for local (non-Do
   all. See spec 028 and `docs/operations.md` → *Build time* for the measurements, the
   `docker builder prune --filter type=exec.cachemount` reset, and the remaining CUDA
   cost.
+- **Health probes** live in compose, per service, not in the Dockerfile: one image serves
+  both services, so a Dockerfile `HEALTHCHECK` would probe the wrong port inside the
+  Streamlit container. `docker compose ps` should show `api` and `streamlit` as `healthy`.
 
 ## The API
 
@@ -1076,7 +1075,7 @@ uv run pytest tests/test_llm_service.py -v
 uv run pytest "tests/test_estimations_api.py::test_stream_reports_usage_and_cost_after_the_tokens" -v
 ```
 
-Measured today: **1572 passed, 25 skipped** — the skips are the opt-in Postgres
+Measured today: **1722 passed, 25 skipped** — the skips are the opt-in Postgres
 tests (set `TEST_DATABASE_URL` to run them; they need a live database).
 
 The suite is hermetic: settings are built in-process (`_env_file=None`), both provider

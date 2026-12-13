@@ -120,11 +120,20 @@ streamlit_app_estimation_api.py  JSON client for /estimate
 streamlit_app_loader.py        seven-tab client: typed /new-estimate + conversational /sessions + grounded RAG /v1/estimate/from-transcript (body in streamlit_rag_tab.py) + agentic estimate /v1/estimate/agent (body in streamlit_agent_tab.py) + estimation graph /v1/estimate/graph (body in streamlit_graph_tab.py) + live graph /v1/estimate/graph/live (body in streamlit_live_graph_tab.py) + supervisor /v1/estimate/supervisor (body in streamlit_supervisor_tab.py) — the one compose runs
 evals/                         golden-set harness: dataset.py, metrics.py, run.py (CLI), golden_dataset.json (16 cases)
 evals/stress/                  Session-6 stress harness: scenarios.py, metrics.py, run.py, analyze.py, fixtures/build_pdfs.py, REPORT.md
-tests/                         hermetic pytest suite (1572 passing today + 25 opt-in Postgres tests, no network, no .env); conftest.py + factories.py hold the fakes
-specs/                         spec-driven decisions, numbered 001–030; README.md explains the convention. 020–023 are the Session 12 specs, 024–027 the Session 13 pre-work, 028 the build-time/image-size change, 029 the Session 13 live graph, 030 the Session 14 supervisor (both Implemented)
+tests/                         hermetic pytest suite (1722 passing today + 25 opt-in Postgres tests, no network, no .env); conftest.py + factories.py hold the fakes, plus a session-scoped fixture that pins AI_SERVICE_TOKEN to an empty string
+specs/                         spec-driven decisions, numbered 001–031; README.md explains the convention. 020–023 are the Session 12 specs, 024–027 the Session 13 pre-work, 028 the build-time/image-size change, 029 the Session 13 live graph, 030 the Session 14 supervisor, 031 the Session 15 container boundary (all Implemented)
 MISSING-session{6..14}.md     gap analyses vs. the reference `ai-engineering/estimator` project, one per session (in docs/instrucctions-missing/)
-Dockerfile                     python:3.14-slim; uv sync --frozen --no-install-project under a BuildKit `--mount=type=cache` for /root/.cache/uv; one image serves both api and streamlit
-docker-compose.yml             redis-stack:7.4.0-v0 + api + streamlit; repo bind-mounted at /srv/app; api and streamlit share the `estimator:local` image (the x-estimator-image anchor), so Compose builds once
+Dockerfile                     python:3.14-slim; uv sync --frozen --no-install-project under a BuildKit `--mount=type=cache` for /root/.cache/uv; one image serves both api and streamlit; SELF-CONTAINED (copies app/, all eight streamlit_*.py, scripts/, data/, alembic/); ENTRYPOINT runs docker-entrypoint.sh, no HEALTHCHECK (probes live in compose)
+docker-entrypoint.sh           spec 031: `alembic upgrade head` then `exec "$@"`; honours RUN_MIGRATIONS=false
+docker-compose.yml             the STRICT file: redis + api + postgres + streamlit; ONLY streamlit publishes a host port; per-service healthchecks; api waits on service_healthy; streamlit gets env_file + exercises/ mount
+docker-compose.dev.yml         spec 031 dev override: restores the API/database ports, the source bind mount and hot reload
+.github/workflows/ci.yml       spec 031: changes -> lint-test (ruff + pytest, pgvector service) -> contract
+app/middleware/service_token.py  spec 031: the X-Service-Token middleware (blank disables, probes/docs exempt)
+app/http_auth.py               spec 031: service_auth_headers() — the client-side header seam, read at call time
+app/health.py                  spec 031: GET /health (liveness, no dependencies) + GET /health/ready (503 + per-dependency checks)
+docs/contract/streamlit-consumed-routes.json  spec 031: the 18 routes the clients call, checked in CI
+scripts/check_contract.py      spec 031: imports the app, reads app.openapi(), asserts every consumed route exists
+scripts/smoke_test.py          spec 031: post-deploy checks, stdlib only; the billed end-to-end is --with-estimate (off by default)
 .dockerignore                  excludes host state plus every tree the Dockerfile does not COPY (tests/, docs/, specs/, rules/, evals/, exercises/, examples/) — the bind mount provides them at run time
 .streamlit/config.toml         Streamlit runOnSave (Streamlit reads only .streamlit/, never a root config.toml)
 src/master_ai_engineering_lidr/__init__.py  uv_build package stub; its console script just prints hello and is NOT installed in the image
@@ -236,14 +245,18 @@ reranking showed no precision gain (see gotchas 73–80 before changing anything
 - `GET /api/v1/config/retrieval` / `PUT` — Session 12 runtime toggles (Redis-backed, `Settings` fallback); **422** on an unknown key or an out-of-range number
 - `POST /api/v1/ingestion/runs` — `{source_name}` → **202** `{job_id, source_name, status}`; unknown source → 404, `review`/`exclude` source → 400
 - `GET /api/v1/ingestion/jobs/{job_id}` — job status, document count, error, timestamps; 404 if unknown
-- `GET /health`, `GET /docs`, `GET /redoc`
+- `GET /health` — liveness; touches no dependency. `GET /health/ready` — Session 15; **200** `{status: "ready", checks}` or **503** `{status: "not_ready", checks}` naming the failing dependency (database / Redis). Both are exempt from `X-Service-Token`
+- `GET /docs`, `GET /redoc`
 
 ## Run and verify
 
 ```shell
 uv sync                                   # .venv from uv.lock
-uv run pytest -q                          # the whole suite (fast: ~10s)
-uv run uvicorn app.main:app --reload      # API on :8000
+uv run pytest -q                          # the whole suite
+uv run pytest -q tests/test_docs_links.py # the doc index and its links
+uv run ruff check .                       # the CI lint gate (narrow ruleset, see pyproject)
+uv run python scripts/check_contract.py   # every route the clients call exists in OpenAPI
+uv run uvicorn app.main:app --reload      # API on :8000 (host run; no token unless .env sets one)
 uv run streamlit run streamlit_app_loader.py
 
 # Evals / stress (real LLM calls — run against a live API, not in the pytest suite)
@@ -252,10 +265,12 @@ uv run python -m evals.stress.fixtures.build_pdfs   # build the 5/20/50/100 KB P
 uv run python -m evals.stress.run --http http://localhost:8000   # writes evals/stress/results.csv
 uv run python evals/stress/analyze.py             # regenerate the REPORT.md tables from the CSV
 
-docker compose up -d                      # redis + api + streamlit
+docker compose up -d                      # strict: redis + postgres + api + streamlit; ONLY 8501 published
 docker compose exec api pytest -q         # same suite, container's Python
 docker compose logs -f api                # structlog output
 docker compose restart api
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up   # dev: API on 8000, bind mounts, reload
+uv run python scripts/smoke_test.py --base-url http://localhost:8501 --ai-url http://api:8000
 
 # Session 12 — the agent (real OpenAI calls; needs OPENAI_API_KEY, Postgres + corpus)
 docker compose exec api uv run python scripts/run_agent_s12.py \
@@ -1031,3 +1046,33 @@ A `.env` with at least one provider key is mandatory — `Settings` raises other
      directory per rerun) and **Save run bundle** covers a paused run or a manual re-save.
      The lesson generalises: test the RENDER, not just the helper — a helper test proves
      the code works, a render test proves the user can reach it.
+
+114. **One image serves both services, so a Dockerfile `HEALTHCHECK` probes the WRONG port.**
+     `api` and `streamlit` run the same `estimator:local` image with different commands
+     (spec 028). A `HEALTHCHECK` in the Dockerfile would therefore run inside the Streamlit
+     container, hit `http://localhost:8000/health`, find nothing (Streamlit listens on 8501)
+     and mark the UI `unhealthy` — while the UI is perfectly fine. Health probes belong in
+     `docker-compose.yml`, per service: `api` probes `/health`, `streamlit` probes its own
+     `/_stcore/health`. `tests/test_docker_setup.py` asserts the Dockerfile has none.
+
+115. **Deleting `AI_SERVICE_TOKEN` from the environment does NOT disable the guard.**
+     `Settings` also reads the root `.env` FILE (`app/config.py`: `env_file=ENV_FILE`), so a
+     real token there arrives even with the env var unset. What works is an EMPTY value: an
+     environment variable outranks the file, and `""` is falsy, which is what disables the
+     guard. `tests/conftest.py` pins it to `""` for the whole session, and
+     `tests/test_conftest_isolation.py` pins that mechanism in isolation. A symptom of
+     getting this wrong is 401 on every route across many test modules, only on a machine
+     whose `.env` has a token.
+
+116. **The token is read at CALL time, not import time, and that is load-bearing.** Eight
+     client modules send `X-Service-Token` through `app.http_auth.service_auth_headers()`.
+     Reading `getenv` once at module import would force tests to `importlib.reload` each
+     module — fragile in a page that also imports Streamlit, and it breaks when another test
+     has already put a fake `streamlit` in `sys.modules`. Reading inside the function keeps
+     the header correct for whatever environment the call actually runs in.
+
+117. **`uv run ruff` is a narrow gate on purpose.** The ruleset is `E9,F63,F7,F82` (syntax,
+     real bugs, undefined names) because the default set reports ~400 pre-existing findings
+     and a CI gate that is red on the first run gets disabled, not fixed. Widening it is its
+     own change, with a `ruff --fix` commit and a green baseline — do not widen it inside a
+     feature.

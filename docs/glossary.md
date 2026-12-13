@@ -441,6 +441,30 @@ issue.
 **`awaiting_human_review` (supervisor)** — the `status` a paused supervisor run reports;
 derived by `app/domain/graph/supervisor/contract.py` from the snapshot, never stored.
 
+## Container-boundary vocabulary (Session 15)
+
+**Liveness vs readiness** — `/health` says the process is up and touches nothing;
+`/health/ready` says it can serve and checks the database and Redis, returning 503 (with
+`checks`) when one is down. A Docker `healthcheck` polls liveness; an orchestrator uses
+readiness. Neither calls the LLM.
+
+**The boundary** — the property that only `streamlit` publishes a host port, so the API is
+reachable by service name inside the compose network and refused from the host. It lives in
+`docker-compose.yml`, not in a route; the dev override re-opens the API port for local work.
+
+**Service token** — `X-Service-Token`, a shared secret enforced as middleware over every
+route except the probes and the docs. A **blank** `AI_SERVICE_TOKEN` disables it; the
+clients read the same env key through `app/http_auth.service_auth_headers()`.
+
+**Entrypoint migrations** — `docker-entrypoint.sh` runs `alembic upgrade head` then
+`exec "$@"`, so a plain `docker run` arrives at a migrated schema and uvicorn is PID 1.
+`RUN_MIGRATIONS=false` skips it — which the UI service sets, because it has no database.
+
+**Sandbox / competition (S14 live, in spec 031)** — `sandbox.py` guards the single
+irreversible write (`save_estimate`) with grants, argument and tenancy checks plus an
+audit row; `competition.py` runs two estimators and a synthesizer that returns a range.
+Both are off by default.
+
 ## Other
 
 **Guardrail** — an input or output check. Input: moderation, prompt-injection regexes,

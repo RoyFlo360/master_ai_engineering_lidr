@@ -718,6 +718,27 @@ The two accumulators are KEYED (`agent_contributions` on
 re-executes the gate on resume — a concatenating trail would grow phantom rows. The
 seventh Streamlit tab is the human client: routing history, audit trail, review card.
 
+## 18. Health probes and the container boundary — `GET /health`, `GET /health/ready` (Session 15)
+
+Not an estimation flow: the two probes an orchestrator uses, and the one middleware every
+request passes through.
+
+1. **`GET /health`** — liveness. Returns `{status, version, environment}` and touches
+   nothing: no database, no Redis, no LLM. It is what the compose `healthcheck` and
+   `depends_on: service_healthy` poll, so anything it did would be billed constantly.
+2. **`GET /health/ready`** — readiness. Runs `SELECT 1` against the database and `PING`
+   against Redis under a 2.0 s timeout each, and returns **200** `{status: "ready", checks}`
+   or **503** `{status: "not_ready", checks}` naming the failing dependency. It never calls
+   the LLM: a probe that did would turn a rate-limited provider into an outage.
+3. **`X-Service-Token` middleware** — before any router, after CORS. If `AI_SERVICE_TOKEN`
+   is blank the guard is off (the suite and local runs depend on this); otherwise any
+   request without a matching header gets **401**, with `OPTIONS` and the probe/docs paths
+   exempt. `secrets.compare_digest`, never `==`.
+
+The boundary itself is a property of `docker-compose.yml`, not of a route: only
+`streamlit` publishes a host port, so the API is reachable by service name from inside the
+network and refused from the host. `scripts/smoke_test.py` checks all of that.
+
 ## Planned flows
 
 The internal structure is no longer “retrieval plus a graph”: flow 15 is the pre-work
